@@ -25,7 +25,7 @@ Conductor: ship-app skill. House facts: `~/.claude/house-facts.md`.
 | fix round (stage 3 bugs) | done | 2026-12-18 | BUG-1..8 + 2 observations fixed in `476aa0f`; `flutter analyze` clean; `flutter test` **330 passed, 0 skipped** (also `--run-skipped` and `TZ=Europe/London`); `flutter build apk --debug` OK; no native code touched. Details in `docs/TEST_PLAN.md`. |
 | code-review | pending | | |
 | security | pending | | |
-| monetisation | pending | | Paid upfront, no IAP; review prompt implemented (see spec). |
+| monetisation | done (PASS) | 2026-12-18 | `docs/audits/monetisation.md`. Keep £2.99 (paid band £1.69–£4.99; closest analogue VisTech SolarMeter £2.99 iOS / £4.99 Play). No IAP/ads/tip deps or price strings; review prompt compliant, `flutter test test/review` 16/16. Must-fix before publish: `AppConstants.appStoreId` placeholder. Play price: UI £2.99 (tax-incl) / API £2.49 tax-excl; suggest explicit US $2.99, €2.99. iOS Family Sharing automatic. |
 | metadata | pending | | Copy must not claim measurement-grade accuracy. |
 | compliance | pending | | |
 | publish | pending | | Android keystore not yet generated (gradle wired to house pattern). iOS uses CocoaPods (SPM disabled in pubspec). |
