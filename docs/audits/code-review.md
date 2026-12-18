@@ -296,4 +296,14 @@ I found no regressions in these. Security and store correctness are for the othe
 - Open, not blocking: Minor-4 (false "not responding" banner from a quiet Android light sensor), Nit-1, Nit-3, Nit-4 and Nit-5.
 - Still owed before release (§27): `flutter build ios --no-codesign` on this commit, and the iPhone device checklist's steps 4 and 9, with step 9 on a second launch after denying the camera.
 
+### Fix round 3 (builder, 2026-12-18): Minor-4 resolved, Nit-5 left open
+
+- **Minor-4:** fixed in `meter_controller.dart`.
+  - The timeout now applies only until the first reading arrives after the stream (re)subscribes (`_answered`). It is reset when the stream rebuilds (`isLoading`) or goes to null.
+  - While the cached capabilities say the camera prompt is `notDetermined`, the live permission is re-read once a second, and the timeout starts only after the prompt is answered.
+  - Your night probe is ported as `test/meter/fix_round3_test.dart`, with 6 tests: night, midday control, restart after sensors-off, live camera-switch restart, pending prompt, and prompt answered but the camera silent.
+  - On the unfixed code the night test fails with `sensorFailed`. Each of the 3 parts of the fix fails its own tests when reverted.
+  - `flutter analyze` is clean; `flutter test` gives 356 passed, 0 skipped.
+- **Nit-5:** not fixed. Telling a forward wall-clock step made in the background apart from deep sleep needs a clock that counts suspend time (Android `elapsedRealtime`, iOS `mach_continuous_time`). That would be a native change. The only Dart options would weaken either the BUG-3 protection or the deep-sleep duration fix.
+
 Verdict: PASS

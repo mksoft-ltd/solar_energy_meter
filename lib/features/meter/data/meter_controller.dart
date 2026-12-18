@@ -30,9 +30,13 @@ class MeterController extends Notifier<MeterReading> {
   /// A brightness reading older than this is not used.
   static const Duration staleAfter = Duration(seconds: 3);
 
-  /// With no brightness reading for this long, stop "waiting" and use the
-  /// manual sky condition, labelled as such.
+  /// With no FIRST brightness reading this long after the stream starts,
+  /// stop "waiting" and use the manual sky condition, labelled as such.
   static const Duration sensorTimeout = Duration(seconds: 8);
+
+  /// How often the live camera permission is re-read while the iPhone's
+  /// first-run camera prompt may still be on screen.
+  static const Duration permissionPoll = Duration(seconds: 1);
 
   DeviceAttitude? _attitude;
   BrightnessSample? _sample;
@@ -41,8 +45,20 @@ class MeterController extends Notifier<MeterReading> {
   /// The brightness stream failed for any reason other than a denial.
   bool _brightnessFailed = false;
 
-  /// Monotonic time the meter started waiting for a brightness reading.
+  /// Monotonic time the meter started waiting for the first brightness
+  /// reading of this subscription.
   Duration? _waitingSince;
+
+  /// A reading has arrived since the brightness stream (re)started, so the
+  /// sensor is alive: Android's light sensor then goes quiet for as long as
+  /// the light is steady, and that is not a failure (code review Minor-4).
+  bool _answered = false;
+
+  /// The iPhone camera prompt has been answered (or was never needed).
+  /// Starts false only when capabilities were read as 'notDetermined'.
+  bool _promptAnswered = false;
+  bool _pollInFlight = false;
+  Duration? _lastPoll;
   final Smoother _smoother = Smoother();
 
   @override
@@ -64,8 +80,15 @@ class MeterController extends Notifier<MeterReading> {
       // the manual condition, labelled, never "waiting" for ever.
       _brightnessFailed = next.hasError && !_brightnessDenied;
       _sample = next.hasError ? null : next.value;
-      // A reading, a restart or the sensors going off: the wait starts over.
-      if (!next.hasError) _waitingSince = null;
+      if (next.isLoading || (!next.hasError && next.value == null)) {
+        // A restart, or the sensors going off: wait for a first reading
+        // again (a resubscribed native stream can fail silently anew).
+        _answered = false;
+        _waitingSince = null;
+      } else if (!next.hasError) {
+        _answered = true;
+        _waitingSince = null;
+      }
     }, fireImmediately: true);
     // Recompute promptly when settings or the profile change.
     ref.listen(settingsProvider, (_, _) => _tick());
@@ -111,7 +134,9 @@ class MeterController extends Notifier<MeterReading> {
     final BrightnessSample? b = _sample;
     final double? held = _smoother.value;
     if (b == null || now.difference(b.time) > staleAfter) {
-      return held != null ? (held, SkyStatus.sensorHolding) : _wait(manual);
+      return held != null
+          ? (held, SkyStatus.sensorHolding)
+          : _wait(manual, caps);
     }
     final GeoFixLike? fix = _fix();
     if (fix == null) {
@@ -142,15 +167,57 @@ class MeterController extends Notifier<MeterReading> {
     return (v, b.saturated ? SkyStatus.sensorSaturated : SkyStatus.sensor);
   }
 
-  /// "Waiting" for at most [sensorTimeout]; then the manual condition,
-  /// labelled. A stream that never emits (what Dart sees when native fails
-  /// a listen) must not leave an assumed sky dressed as a pending reading.
-  (double, SkyStatus) _wait(double manual) {
+  /// "Waiting" for a FIRST reading for at most [sensorTimeout]; then the
+  /// manual condition, labelled. A stream that never emits (what Dart sees
+  /// when native fails a listen) must not leave an assumed sky dressed as a
+  /// pending reading. A stream that HAS answered and then gone quiet is a
+  /// live on-change sensor in steady light: waiting, never failed.
+  (double, SkyStatus) _wait(double manual, SensorCapabilities? caps) {
+    if (_answered) return (manual, SkyStatus.waiting);
     final Duration now = ref.read(monotonicClockProvider)();
+    if (_promptPending(caps, now)) {
+      // Native sends nothing while the system prompt is up; the clock
+      // starts once it is answered.
+      _waitingSince = null;
+      return (manual, SkyStatus.waiting);
+    }
     final Duration since = _waitingSince ??= now;
     return now - since >= sensorTimeout
         ? (manual, SkyStatus.sensorFailed)
         : (manual, SkyStatus.waiting);
+  }
+
+  /// The camera is the only brightness sensor and its permission was
+  /// 'notDetermined' when capabilities were read, and no fresher read says
+  /// otherwise. Capabilities are cached for the app's life, so the live
+  /// permission is re-read (throttled) until the prompt is answered.
+  bool _promptPending(SensorCapabilities? caps, Duration now) {
+    if (_promptAnswered ||
+        caps == null ||
+        !caps.camera ||
+        caps.lightSensor ||
+        caps.cameraPermission != 'notDetermined') {
+      return false;
+    }
+    final Duration? last = _lastPoll;
+    if (!_pollInFlight && (last == null || now - last >= permissionPoll)) {
+      _lastPoll = now;
+      _pollInFlight = true;
+      ref
+          .read(sensorSourceProvider)
+          .capabilities()
+          .then(
+            (SensorCapabilities live) {
+              if (live.cameraPermission != 'notDetermined') {
+                _promptAnswered = true;
+              }
+            },
+            // Cannot tell: stop deferring, let the timeout guard the wait.
+            onError: (Object _) => _promptAnswered = true,
+          )
+          .whenComplete(() => _pollInFlight = false);
+    }
+    return true;
   }
 
   GeoFixLike? _fix() {
