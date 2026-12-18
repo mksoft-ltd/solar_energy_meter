@@ -1,5 +1,7 @@
-# Uncomment this line to define a global platform for your project
-# platform :ios, '13.0'
+# CocoaPods, not Swift Package Manager (pubspec: enable-swift-package-manager:
+# false), so the geolocator macro below is a checked-in build setting rather
+# than an environment variable every build machine must remember to set.
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -39,5 +41,18 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    target.build_configurations.each do |config|
+      # Xcode 27 rejects pod targets below iOS 15 (house-facts §34b).
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      # When-in-use location only: compile out geolocator's
+      # requestAlwaysAuthorization call so the binary never references the
+      # "always" API (ITMS-90683, house-facts §17).
+      if target.name == 'geolocator_apple'
+        defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || ['$(inherited)']
+        defs = [defs] if defs.is_a?(String)
+        defs << 'BYPASS_PERMISSION_LOCATION_ALWAYS=1'
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
+      end
+    end
   end
 end
