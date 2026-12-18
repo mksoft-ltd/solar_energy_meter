@@ -184,18 +184,23 @@ design.
 | `profiles.v1` | [{id, name, spec {wp, n, gamma, noct, loss, inv}, orientation {tilt, azimuth}?}] |
 | `sessions.v1` | ≤200 × {id, start, end, profile, rated, wh, peak, avg, secs, curve [[s, W]] (≤360 pts), note} |
 | `readings.v1` | ≤500 × {id, t, w, g, k, sky, tilt, az, elev, profile, note} |
-| `location.lastFix.v1` | last GPS fix {lat, lon, alt, t} (so the meter starts instantly) |
+| `location.lastFix.v1` | last GPS fix {lat, lon, alt, t} (so the meter starts instantly), **coarsened to 0.01° (~1.1 km) and whole metres when stored** (`GeoFix.toJson`, SEC-1); a typed manual location is kept as typed |
 | `review.*` | firstUse, launches, lastAsked, asks |
 
 No location history is kept: only the single last fix. Sessions/readings store
 no coordinates.
 
+Backup: Android `android:allowBackup="true"` is explicit and deliberate
+(profiles and history restore on a new phone inside the user's own Google
+backup; not developer collection). iOS app data is in the user's own
+iCloud/Finder backup as usual. The privacy policy must say so.
+
 ## Permissions
 
 | Platform | Permission | Why (user-facing justification) |
 |---|---|---|
-| iOS | `NSLocationWhenInUseUsageDescription` | Approximate location to compute the sun's position (and let CoreMotion reference true north). Never leaves the phone; manual entry available. |
-| iOS | `NSCameraUsageDescription` | Reads the camera's auto-exposure settings (ISO/shutter/aperture) to judge sky brightness. No photos/video taken, shown or saved. Asked when the meter first runs with the sensor on; denial falls back to a manual sky condition. |
+| iOS | `NSLocationWhenInUseUsageDescription` (+ `NSLocationDefaultAccuracyReduced = true`, so the prompt defaults to "Precise: Off") | Approximate location to compute the sun's position (and let CoreMotion reference true north). Never leaves the phone; manual entry available. |
+| iOS | `NSCameraUsageDescription` | Reads the camera's auto-exposure settings (ISO/shutter/aperture) to judge sky brightness. No photos/video taken, shown or saved. Asked when the meter first runs with the sensor on; denial falls back to a manual sky condition with a "Camera access is off" banner (also on later launches: the Dart side checks the permission before opening the camera, and re-checks on return from Settings). A camera that fails or never answers (8 s) also falls back to the manual condition, with its own banner. |
 | iOS | (none for motion) | CoreMotion device motion needs no permission; no CMPedometer/CMMotionActivity symbols in the binary. |
 | Android | `ACCESS_COARSE_LOCATION` | Sun position needs only approximate location. No fine, no background. |
 | Android | `ACCESS_NETWORK_STATE` (merged from connectivity_plus) | Review prompt is only requested when online. |
@@ -220,8 +225,8 @@ calling the API. Settings → "Rate the app" calls
 
 ## Release checklist items owned here
 
-- [ ] **`AppConstants.appStoreId` is a placeholder** (`ASC_APP_ID_PLACEHOLDER`)
-      — fill with the numeric ASC app id before release.
+- [x] `AppConstants.appStoreId` = `6848908797` (ASC record), pinned by
+      `test/core/app_constants_test.dart`.
 - [ ] `PRIVACY_POLICY.md` + GitHub Pages HTML at
       `https://mksoft-ltd.github.io/solar_energy_meter/privacy_policy.html` (release stage).
 - [ ] Support page `https://solarenergymeter.froggyeye.com` (website stage).

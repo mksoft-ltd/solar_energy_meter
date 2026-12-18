@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_log.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/number_entry_dialog.dart';
@@ -213,7 +214,22 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.star_outline),
             title: const Text('Rate the app'),
-            onTap: () => ref.read(reviewControllerProvider).openStoreListing(),
+            onTap: () async {
+              try {
+                await ref.read(reviewControllerProvider).openStoreListing();
+              } on Object catch (e) {
+                // No store app (a de-Googled Android), or the store refused.
+                appLog('store listing failed: $e');
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Couldn\'t open the store. Please try again later.',
+                    ),
+                  ),
+                );
+              }
+            },
           ),
           ListTile(
             leading: const Icon(Icons.help_outline),

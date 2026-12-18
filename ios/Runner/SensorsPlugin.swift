@@ -51,12 +51,23 @@ final class SensorsPlugin: NSObject, FlutterPlugin {
   }
 }
 
+/// Rule for both streams: an error is delivered through the event SINK and
+/// `onListen` returns nil. A FlutterError *returned* from `onListen` never
+/// reaches the Dart stream (Flutter only reports it via
+/// FlutterError.reportError), so Dart would wait for ever.
+private func sendError(_ events: @escaping FlutterEventSink, _ code: String, _ message: String) {
+  DispatchQueue.main.async {
+    events(FlutterError(code: code, message: message, details: nil))
+  }
+}
+
 final class OrientationStream: NSObject, FlutterStreamHandler {
   private let motion = CMMotionManager()
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     guard motion.isDeviceMotionAvailable else {
-      return FlutterError(code: "unavailable", message: "No motion sensors", details: nil)
+      sendError(events, "unavailable", "No motion sensors")
+      return nil
     }
     let frames = CMMotionManager.availableAttitudeReferenceFrames()
     let status = CLLocationManager().authorizationStatus
@@ -64,7 +75,8 @@ final class OrientationStream: NSObject, FlutterStreamHandler {
     let useTrueNorth = locationOK && frames.contains(.xTrueNorthZVertical)
     let frame: CMAttitudeReferenceFrame = useTrueNorth ? .xTrueNorthZVertical : .xMagneticNorthZVertical
     guard frames.contains(frame) else {
-      return FlutterError(code: "unavailable", message: "No compass reference frame", details: nil)
+      sendError(events, "unavailable", "No compass reference frame")
+      return nil
     }
     motion.stopDeviceMotionUpdates()
     motion.deviceMotionUpdateInterval = 1.0 / 15.0
@@ -100,11 +112,13 @@ final class OrientationStream: NSObject, FlutterStreamHandler {
 final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
   AVCaptureVideoDataOutputSampleBufferDelegate
 {
+  // Session start/stop (slow, blocking) runs here...
   private let queue = DispatchQueue(label: "com.froggyeye.solarenergymeter.camera")
+  // ...and frames arrive here, so neither blocks the other.
+  private let frames = DispatchQueue(label: "com.froggyeye.solarenergymeter.camera.frames")
   // Touched only on `queue`.
   private var session: AVCaptureSession?
-  private var device: AVCaptureDevice?
-  private var position = "back"
+  // Touched only on `frames`.
   private var lastSent: CFTimeInterval = 0
   // Touched only on the main thread.
   private var sink: FlutterEventSink?
@@ -138,7 +152,8 @@ final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
         }
       }
     default:
-      return FlutterError(code: "denied", message: "Camera access is off", details: nil)
+      // Denied or restricted (Screen Time). Through the sink, see sendError.
+      sendError(events, "denied", "Camera access is off")
     }
     return nil
   }
@@ -146,7 +161,6 @@ final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
   private func start(_ wanted: String) {
     queue.async {
       self.stopOnQueue()
-      self.position = wanted
       let pos: AVCaptureDevice.Position = wanted == "front" ? .front : .back
       guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: pos),
         let input = try? AVCaptureDeviceInput(device: dev)
@@ -162,16 +176,27 @@ final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
       if s.canAddInput(input) { s.addInput(input) }
       let out = AVCaptureVideoDataOutput()
       out.alwaysDiscardsLateVideoFrames = true
-      out.setSampleBufferDelegate(self, queue: self.queue)
+      out.setSampleBufferDelegate(self, queue: self.frames)
       if s.canAddOutput(out) { s.addOutput(out) }
       s.commitConfiguration()
       if (try? dev.lockForConfiguration()) != nil {
         if dev.isExposureModeSupported(.continuousAutoExposure) {
           dev.exposureMode = .continuousAutoExposure
         }
+        // Only 4 readings a second are used: run at 10 fps, not the format's
+        // ~30, so auto-exposure still converges but the camera works a third
+        // as hard. Only when the format allows it (setting an unsupported
+        // duration raises an Objective-C exception).
+        let tenFps = CMTime(value: 1, timescale: 10)
+        let supported = dev.activeFormat.videoSupportedFrameRateRanges.contains {
+          $0.minFrameRate <= 10 && 10 <= $0.maxFrameRate
+        }
+        if supported {
+          dev.activeVideoMinFrameDuration = tenFps
+          dev.activeVideoMaxFrameDuration = tenFps
+        }
         dev.unlockForConfiguration()
       }
-      self.device = dev
       self.session = s
       s.startRunning()
     }
@@ -181,10 +206,14 @@ final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
     _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection
   ) {
     // The frame itself is never read. Only the exposure settings are sent,
-    // four times a second.
+    // four times a second. The device comes from the connection, so nothing
+    // here is shared with the session queue.
     let now = CACurrentMediaTime()
-    guard now - lastSent >= 0.25, let dev = device else { return }
+    guard now - lastSent >= 0.25,
+      let dev = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
+    else { return }
     lastSent = now
+    let position = dev.position == .front ? "front" : "back"
     let format = dev.activeFormat
     let payload: [String: Any] = [
       "kind": "camera",
@@ -208,6 +237,5 @@ final class CameraBrightnessStream: NSObject, FlutterStreamHandler,
   private func stopOnQueue() {
     session?.stopRunning()
     session = nil
-    device = nil
   }
 }

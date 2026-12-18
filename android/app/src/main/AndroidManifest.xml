@@ -5,10 +5,14 @@
          background location. Users can type a location instead. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Backup is ON on purpose: panel profiles and history restore on a
+         new phone, inside the user's own Google backup. The saved location
+         is coarsened to ~1 km before it is stored (GeoFix.toJson). -->
     <application
         android:label="Solar Energy Meter"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

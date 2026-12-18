@@ -210,7 +210,9 @@ void main() {
             camera: true,
             cameraPermission: 'denied',
           ),
-          brightnessError: const SensorDeniedException('denied'),
+          // Already denied: native fails the listen, so the real channel
+          // never emits (not even an error).
+          brightnessSilent: true,
         ),
       );
       await h.writeSettings(tester, onboarded);

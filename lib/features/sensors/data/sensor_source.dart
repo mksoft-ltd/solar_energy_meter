@@ -28,6 +28,13 @@ class SensorCapabilities {
 
   bool get anyBrightness => lightSensor || camera;
 
+  /// The camera is the only brightness sensor and the user (or Screen Time)
+  /// has already said no: opening it can only fail.
+  bool get cameraBlocked =>
+      camera &&
+      !lightSensor &&
+      (cameraPermission == 'denied' || cameraPermission == 'restricted');
+
   static const SensorCapabilities none = SensorCapabilities(
     orientation: false,
     lightSensor: false,

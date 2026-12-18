@@ -30,6 +30,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Solar Energy Meter reads the camera's automatic exposure settings to judge how bright the sky is (clear, hazy or cloudy) and scale its solar estimate. No photos or video are taken, shown or saved, and nothing leaves your phone.</string>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Solar Energy Meter uses your approximate location to work out where the sun is in your sky and which way true north is, which the solar estimate depends on. Your location stays on this phone and is never sent anywhere. You can type a location in Settings instead.</string>
 	<key>UIApplicationSceneManifest</key>

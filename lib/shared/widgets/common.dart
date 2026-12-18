@@ -6,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/sensors/presentation/sensor_providers.dart';
 
-/// Keeps the phone's sensors running while this widget is on screen.
+/// Keeps the phone's sensors running while this widget is on screen, and
+/// only then: a route pushed over it (the day forecast, "How it works")
+/// turns TickerMode off below it, which releases the hold so the camera and
+/// compass stop. A recording session holds the sensors separately, so it
+/// keeps measuring underneath.
 class SensorHold extends ConsumerStatefulWidget {
   const SensorHold({super.key, required this.holder, required this.child});
   final String holder;
@@ -18,20 +22,34 @@ class SensorHold extends ConsumerStatefulWidget {
 
 class _SensorHoldState extends ConsumerState<SensorHold> {
   late final SensorDemand _demand;
+  bool _holding = false;
 
   @override
   void initState() {
     super.initState();
     _demand = ref.read(sensorDemandProvider.notifier);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // TickerMode.valuesOf registers a dependency: this runs again when the route
+    // is covered or uncovered.
+    _hold(TickerMode.valuesOf(context).enabled);
+  }
+
+  void _hold(bool on) {
+    if (on == _holding) return;
+    _holding = on;
+    final SensorDemand d = _demand;
+    final String h = widget.holder;
     // Providers may not be modified while the tree is building.
-    scheduleMicrotask(() => _demand.acquire(widget.holder));
+    scheduleMicrotask(() => on ? d.acquire(h) : d.release(h));
   }
 
   @override
   void dispose() {
-    final SensorDemand d = _demand;
-    final String h = widget.holder;
-    scheduleMicrotask(() => d.release(h));
+    _hold(false);
     super.dispose();
   }
 

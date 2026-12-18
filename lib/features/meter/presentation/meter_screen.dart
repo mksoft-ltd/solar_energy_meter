@@ -142,6 +142,18 @@ class MeterScreen extends ConsumerWidget {
         ),
       );
     }
+    if (r.skyStatus == SkyStatus.sensorFailed) {
+      add(
+        NoticeBanner(
+          icon: Icons.cloud_off_outlined,
+          color: warn,
+          text:
+              'The brightness sensor is not responding, so sky brightness is set by hand (${ref.watch(settingsProvider).manualSky.label}).',
+          actionLabel: 'Settings',
+          onAction: () => context.go(Routes.settings),
+        ),
+      );
+    }
     return out;
   }
 }
@@ -212,6 +224,7 @@ String skyStatusLabel(
     SkyStatus.manual => 'Sky: $manualLabel',
     SkyStatus.noSensor => 'Sky: $manualLabel',
     SkyStatus.denied => 'Sky: $manualLabel',
+    SkyStatus.sensorFailed => 'Sky: $manualLabel',
   };
 }
 
@@ -416,7 +429,8 @@ class _SkyBar extends StatelessWidget {
       SkyStatus.waiting => 'Waiting for the brightness sensor',
       SkyStatus.manual ||
       SkyStatus.noSensor ||
-      SkyStatus.denied => 'Set by hand in Settings',
+      SkyStatus.denied ||
+      SkyStatus.sensorFailed => 'Set by hand in Settings',
       SkyStatus.sensor => 'Measured brightness vs. a clear sky',
     };
     return Column(
@@ -694,7 +708,17 @@ class _SessionCard extends ConsumerWidget {
           builder: (_) => SessionSummarySheet(session: draft),
         );
     if (toSave == null) return;
-    await ref.read(sessionsProvider.notifier).add(toSave);
+    try {
+      await ref.read(sessionsProvider.notifier).add(toSave);
+    } on ArgumentError {
+      // Not persistable (cannot happen today: the integrator sanitises
+      // watts). Say so rather than lose the session silently.
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This session could not be saved')),
+      );
+      return;
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

@@ -85,6 +85,15 @@ String cameraForFace(PanelFace face) =>
 
 /// Live brightness, or null when not wanted / not available. Errors
 /// (camera access denied) surface as AsyncError and are not retried.
+///
+/// Rules learnt from the stage-4 review, kept here so they are not undone:
+///  1. Under Riverpod 3 a stream feeding a background process (recording)
+///     needs a listener that is never paused - see keepMeterLive.
+///  2. Native stream errors must travel through the EVENT SINK, never the
+///     `onListen` return value: Flutter reports the latter through
+///     FlutterError.reportError and the stream simply never emits. Hence
+///     the permission check below, before subscribing, and the meter's
+///     timeout on a stream that never answers.
 final StreamProvider<BrightnessSample?> brightnessProvider =
     StreamProvider<BrightnessSample?>((Ref ref) async* {
       final bool on = ref.watch(sensorsOnProvider);
@@ -104,6 +113,9 @@ final StreamProvider<BrightnessSample?> brightnessProvider =
       if (!caps.anyBrightness) {
         yield null;
         return;
+      }
+      if (caps.cameraBlocked) {
+        throw const SensorDeniedException('Camera access is off');
       }
       yield* ref
           .watch(sensorSourceProvider)

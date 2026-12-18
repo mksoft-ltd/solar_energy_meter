@@ -6,7 +6,6 @@
 // changes.
 
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solar_energy_meter/core/storage/local_store.dart';
 import 'package:solar_energy_meter/features/meter/data/meter_controller.dart';
@@ -24,69 +23,7 @@ import 'package:solar_energy_meter/features/solar/domain/irradiance.dart';
 import 'package:solar_energy_meter/features/solar/domain/sky_factor.dart';
 
 import '../helpers/fakes.dart';
-
-/// One container, fake time, a clock that follows fake time plus [skew].
-class Rig {
-  Rig(
-    this.async,
-    this.store, {
-    DateTime? start,
-    FakeSensors? sensors,
-    FakeLocation? location,
-  }) : start = start ?? midsummerNoon,
-       sensors = sensors ?? FakeSensors(),
-       location = location ?? FakeLocation() {
-    this.location.fix ??= bristol(this.start);
-    c = ProviderContainer(
-      overrides: baseOverrides(
-        store: store,
-        clock: now,
-        sensors: this.sensors,
-        location: this.location,
-      ),
-      retry: (int count, Object error) => null,
-    );
-  }
-
-  final FakeAsync async;
-  final LocalStore store;
-  final DateTime start;
-  final FakeSensors sensors;
-  final FakeLocation location;
-  late final ProviderContainer c;
-
-  /// Wall-clock offset, to simulate the user (or NTP) changing the time.
-  Duration skew = Duration.zero;
-
-  DateTime now() => start.add(async.elapsed).add(skew);
-
-  ProviderSubscription<MeterReading>? _meter;
-
-  /// Opens the meter the way the Meter screen does: listen + hold sensors.
-  void openMeter() {
-    _meter = c.listen<MeterReading>(meterProvider, (_, _) {});
-    c.read(sensorDemandProvider.notifier).acquire('meter');
-    settle();
-  }
-
-  void closeMeter() {
-    c.read(sensorDemandProvider.notifier).release('meter');
-    _meter?.close();
-    _meter = null;
-    settle();
-  }
-
-  void settle([Duration d = const Duration(milliseconds: 600)]) =>
-      async.elapse(d);
-
-  MeterReading get reading => c.read(meterProvider);
-
-  void dispose() {
-    _meter?.close();
-    c.dispose();
-    async.flushMicrotasks();
-  }
-}
+import '../helpers/meter_rig.dart';
 
 void main() {
   late LocalStore store;
@@ -207,7 +144,10 @@ void main() {
       });
     });
 
-    test('camera access denied: manual condition, flagged, not retried', () {
+    // The first-run prompt declined: native delivers the denial through the
+    // event sink (a real path). Access ALREADY denied never reaches the
+    // stream at all; test/meter/fix_round2_test.dart covers that.
+    test('camera prompt declined: manual condition, flagged, not retried', () {
       fakeAsync((FakeAsync async) {
         final Rig r = Rig(
           async,
@@ -217,7 +157,7 @@ void main() {
               orientation: true,
               lightSensor: false,
               camera: true,
-              cameraPermission: 'denied',
+              cameraPermission: 'notDetermined',
             ),
             brightnessError: const SensorDeniedException('denied'),
           ),

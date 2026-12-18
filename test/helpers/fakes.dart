@@ -34,11 +34,8 @@ final DateTime midsummerNoon = DateTime.utc(2026, 6, 21, 11, 40);
 Mat3 fromAxes(Vec3 x, Vec3 y, Vec3 z) =>
     Mat3(<double>[x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z]);
 
-Vec3 cross(Vec3 a, Vec3 b) => Vec3(
-  a.y * b.z - a.z * b.y,
-  a.z * b.x - a.x * b.z,
-  a.x * b.y - a.y * b.x,
-);
+Vec3 cross(Vec3 a, Vec3 b) =>
+    Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 
 /// A device-to-ENU pose whose SCREEN normal is [screen], with the top of the
 /// phone pointing up the slope (or north when the screen faces straight up
@@ -93,6 +90,17 @@ RawAttitude iosAttitude(
 
 /// Sensors driven by the test. Streams replay the latest value to a new
 /// listener, so the order of "emit" and "subscribe" does not matter.
+///
+/// How this maps onto the real EventChannel (keep it honest: two Major
+/// review findings came from a fake kinder than the platform):
+///  - an error the native side pushes through the EVENT SINK once the stream
+///    is live reaches the Dart stream: that is [brightnessError];
+///  - an error native RETURNS from `onListen` never reaches the stream
+///    (Flutter reports it via FlutterError.reportError) - Dart just sees a
+///    stream that never emits: that is [brightnessSilent];
+///  - a paused subscription buffers native events (broadcast controller):
+///    [orientationDelivered] counts events actually consumed, so a test can
+///    tell "consumed live" from "replayed in a burst later".
 class FakeSensors implements SensorSource {
   FakeSensors({
     this.caps = const SensorCapabilities(
@@ -102,13 +110,24 @@ class FakeSensors implements SensorSource {
     ),
     this.declinationDeg,
     this.brightnessError,
+    this.brightnessSilent = false,
   });
 
   SensorCapabilities caps;
   double? declinationDeg;
 
-  /// When set, brightness() fails with this (e.g. camera access denied).
+  /// When set, the brightness stream delivers this error as soon as it is
+  /// listened to - a native `sink(FlutterError)` (e.g. the iOS first-run
+  /// camera prompt declined, or a camera that cannot start).
   Object? brightnessError;
+
+  /// The brightness stream opens but never emits anything - what Dart sees
+  /// when native returns an error from `onListen`, or a camera that never
+  /// delivers a frame.
+  bool brightnessSilent;
+
+  /// Orientation events actually pulled through by a subscriber.
+  int orientationDelivered = 0;
 
   final StreamController<RawAttitude> _att =
       StreamController<RawAttitude>.broadcast();
@@ -138,13 +157,23 @@ class FakeSensors implements SensorSource {
   Stream<RawAttitude> orientation() async* {
     orientationListens++;
     if (_lastAtt != null) yield _lastAtt!;
-    yield* _att.stream;
+    // Counted at delivery: a paused downstream leaves events buffered in
+    // the broadcast subscription, uncounted, exactly like the real channel.
+    yield* _att.stream.map((RawAttitude a) {
+      orientationDelivered++;
+      return a;
+    });
   }
 
   @override
   Stream<BrightnessSample> brightness({required String camera}) async* {
     brightnessListens++;
     cameraRequests.add(camera);
+    if (brightnessSilent) {
+      // Open, never emits, never closes; cancels cleanly.
+      yield* StreamController<BrightnessSample>().stream;
+      return;
+    }
     if (brightnessError != null) throw brightnessError!;
     if (_lastLight != null) yield _lastLight!;
     yield* _light.stream;
@@ -206,17 +235,31 @@ class FakeLocation implements LocationService {
 }
 
 class FakeReviewer implements StoreReviewer {
-  FakeReviewer({this.available = true});
+  FakeReviewer({this.available = true, this.onRequest, this.listingError});
   bool available;
   int requests = 0;
   int listings = 0;
 
+  /// Runs inside requestReview(), before it returns: lets a test look at
+  /// what had already been persisted when the OS sheet was asked for.
+  void Function()? onRequest;
+
+  /// When set, openStoreListing() fails with this (no store app, say).
+  Object? listingError;
+
   @override
   Future<bool> isAvailable() async => available;
   @override
-  Future<void> requestReview() async => requests++;
+  Future<void> requestReview() async {
+    onRequest?.call();
+    requests++;
+  }
+
   @override
-  Future<void> openStoreListing() async => listings++;
+  Future<void> openStoreListing() async {
+    listings++;
+    if (listingError != null) throw listingError!;
+  }
 }
 
 /// A fresh SharedPreferences-backed store. Call outside the testWidgets
@@ -236,13 +279,16 @@ List<Override> baseOverrides({
   FakeLocation? location,
   FakeReviewer? reviewer,
   bool offline = false,
+  Duration Function()? monotonic,
 }) => <Override>[
   localStoreProvider.overrideWithValue(store),
   clockProvider.overrideWithValue(clock),
   // package:clock's stopwatch follows fake time inside fakeAsync/testWidgets
   // (a real Stopwatch would not advance there). A wall-clock skew never
-  // moves it.
+  // moves it. [monotonic] replaces it (e.g. to model deep sleep, during
+  // which Android's CLOCK_MONOTONIC stops).
   monotonicClockProvider.overrideWith((Ref ref) {
+    if (monotonic != null) return monotonic;
     final Stopwatch sw = fake_time.clock.stopwatch()..start();
     return () => sw.elapsed;
   }),

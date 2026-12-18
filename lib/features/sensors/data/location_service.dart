@@ -22,12 +22,19 @@ class GeoFix {
   final double altM;
   final DateTime time;
 
+  /// What is stored is coarsened to 0.01° (~1.1 km) and the nearest metre,
+  /// so a device backup never holds a precise home position (an iPhone can
+  /// hand over a GPS-precise cached fix). That moves the sun by under 0.01°,
+  /// far inside the model's error. Only the saved fix: the live one, and a
+  /// location the user typed (kept in settings), are not touched.
   Map<String, Object> toJson() => <String, Object>{
-    'lat': lat,
-    'lon': lon,
-    'alt': altM,
+    'lat': _coarse(lat),
+    'lon': _coarse(lon),
+    'alt': altM.roundToDouble(),
     't': time.millisecondsSinceEpoch,
   };
+
+  static double _coarse(double deg) => (deg * 100).roundToDouble() / 100;
 
   static GeoFix? fromJson(Object? j) {
     if (j is! Map) return null;

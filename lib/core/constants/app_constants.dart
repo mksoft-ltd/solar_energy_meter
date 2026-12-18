@@ -5,11 +5,8 @@ abstract final class AppConstants {
   static const String bundleId = 'com.froggyeye.solarenergymeter';
 
   /// App Store Connect numeric app id, used by "Rate the app" on iOS.
-  ///
-  /// PLACEHOLDER: the conductor fills this in from App Store Connect before
-  /// release. `appStoreIdIsPlaceholder` stays true until then, and the
-  /// release checklist (docs/PRODUCT_SPEC.md) refuses to ship with it.
-  static const String appStoreId = 'ASC_APP_ID_PLACEHOLDER';
+  /// Pinned by test/core/app_constants_test.dart (all digits, this record).
+  static const String appStoreId = '6848908797';
   static bool get appStoreIdIsPlaceholder => int.tryParse(appStoreId) == null;
 
   static const String privacyPolicyUrl =

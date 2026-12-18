@@ -29,6 +29,10 @@ enum SkyStatus {
 
   /// Camera access is off: the chosen sky condition is used.
   denied,
+
+  /// The brightness sensor failed or never answered: the chosen sky
+  /// condition is used.
+  sensorFailed,
 }
 
 /// Which plane a reading describes.

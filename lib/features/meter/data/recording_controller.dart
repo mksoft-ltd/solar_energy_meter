@@ -38,11 +38,50 @@ class RecordingController extends Notifier<RecordingState?> {
 
   bool get isRecording => state != null;
 
+  /// Added to monotonic time to give SESSION time. Android's monotonic
+  /// clock stops in deep sleep (a locked phone), so across a gap in which
+  /// the sensors were off, the wall clock's longer span is taken instead.
+  /// Only across such a gap: a wall-clock step while measuring never moves
+  /// session time (BUG-3).
+  Duration _offset = Duration.zero;
+  bool _gapPending = false;
+  DateTime? _lastWall;
+  Duration? _lastMono;
+
+  Duration _sessionNow(DateTime wall) {
+    final Duration mono = ref.read(monotonicClockProvider)();
+    final DateTime? w0 = _lastWall;
+    final Duration? m0 = _lastMono;
+    if (_gapPending && w0 != null && m0 != null) {
+      final Duration wallDt = wall.difference(w0);
+      final Duration monoDt = mono - m0;
+      // A day bounds a wall step that happened while away.
+      if (wallDt > monoDt && wallDt < const Duration(days: 1)) {
+        _offset += wallDt - monoDt;
+      }
+    }
+    _gapPending = false;
+    _lastWall = wall;
+    _lastMono = mono;
+    return mono + _offset;
+  }
+
+  /// The sensors went off (app backgrounded, phone locked): the next sample
+  /// follows a gap.
+  void markGap() {
+    if (state != null) _gapPending = true;
+  }
+
   void start(PanelProfile profile) {
     if (state != null) return;
+    _offset = Duration.zero;
+    _gapPending = false;
+    final DateTime wall = ref.read(clockProvider)();
+    _lastWall = null;
+    _lastMono = null;
     state = RecordingState(
-      startedAt: ref.read(clockProvider)(),
-      startedElapsed: ref.read(monotonicClockProvider)(),
+      startedAt: wall,
+      startedElapsed: _sessionNow(wall),
       profile: profile,
       integrator: EnergyIntegrator(),
       revision: 0,
@@ -50,12 +89,13 @@ class RecordingController extends Notifier<RecordingState?> {
     ref.read(sensorDemandProvider.notifier).acquire(holder);
   }
 
-  /// [t] labels the sample; its place on the timebase is read from the
-  /// monotonic clock, so a wall-clock change mid-session is harmless.
+  /// [t] labels the sample; its place on the timebase is session time
+  /// (monotonic, plus any sleep found across a gap), so a wall-clock change
+  /// mid-session is harmless.
   void addSample(DateTime t, double watts) {
     final RecordingState? s = state;
     if (s == null) return;
-    s.integrator.add(t, watts, elapsed: ref.read(monotonicClockProvider)());
+    s.integrator.add(t, watts, elapsed: _sessionNow(t));
     state = RecordingState(
       startedAt: s.startedAt,
       startedElapsed: s.startedElapsed,
@@ -71,10 +111,11 @@ class RecordingController extends Notifier<RecordingState?> {
     if (s == null) return null;
     state = null;
     ref.read(sensorDemandProvider.notifier).release(holder);
-    // The end is the start label plus monotonic duration, so a session can
-    // never end before it starts however the wall clock moved meanwhile.
+    // The end is the start label plus session duration, so a session can
+    // never end before it starts however the wall clock moved meanwhile,
+    // and a screen lock is not lost from it.
     final Duration length =
-        ref.read(monotonicClockProvider)() - s.startedElapsed;
+        _sessionNow(ref.read(clockProvider)()) - s.startedElapsed;
     final DateTime end = s.startedAt.add(
       length.isNegative ? Duration.zero : length,
     );

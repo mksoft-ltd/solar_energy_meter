@@ -13,10 +13,16 @@ class FakeReviewer implements StoreReviewer {
   int asked = 0;
   int listings = 0;
   bool available = true;
+
+  /// Runs inside requestReview(): what was persisted when the OS was asked.
+  void Function()? onRequest;
   @override
   Future<bool> isAvailable() async => available;
   @override
-  Future<void> requestReview() async => asked++;
+  Future<void> requestReview() async {
+    onRequest?.call();
+    asked++;
+  }
   @override
   Future<void> openStoreListing() async => listings++;
 }
@@ -130,6 +136,28 @@ void main() {
       final LocalStore s = c.read(localStoreProvider);
       expect(s.getInt(StoreKeys.reviewAsks), 1);
       expect(s.getInt(StoreKeys.reviewLastAsked), now.millisecondsSinceEpoch);
+    });
+
+    // Monetisation audit note: the write-before-ask order was proven by
+    // reading only. If the sheet crashes the app or never returns, the ask
+    // must already be on disk so it is never repeated.
+    test('the ask is recorded BEFORE the store API is called', () async {
+      final (ProviderContainer c, FakeReviewer r) = await make(
+        prefs: established,
+      );
+      final LocalStore s = c.read(localStoreProvider);
+      int? asksSeen;
+      int? lastAskedSeen;
+      r.onRequest = () {
+        asksSeen = s.getInt(StoreKeys.reviewAsks);
+        lastAskedSeen = s.getInt(StoreKeys.reviewLastAsked);
+      };
+      expect(
+        await c.read(reviewControllerProvider).maybeAsk(ReviewMoment.sessionSaved),
+        isTrue,
+      );
+      expect(asksSeen, 1);
+      expect(lastAskedSeen, now.millisecondsSinceEpoch);
     });
 
     test('two moments at once ask only once', () async {

@@ -53,8 +53,9 @@ void main() {
     expect(info.status, LocationStatus.ok);
     expect(info.fix!.lat, closeTo(51.4545, 1e-9));
     expect(loc.requests, 0, reason: 'refresh only checks, never prompts');
+    // Saved coarsened to 0.01° (SEC-1); the live fix above stays precise.
     expect(GeoFix.fromJson(store.readJson(StoreKeys.lastFix))!.lon,
-        closeTo(-2.5879, 1e-9));
+        closeTo(-2.59, 1e-9));
   });
 
   test('never asked yet: "needs permission", and Allow prompts once', () async {
