@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import '../../features/meter/domain/meter_engine.dart' show SkyStatus;
+import '../../features/meter/presentation/meter_screen.dart'
+    show skyStatusLabel;
 import '../../features/panels/domain/panel_profile.dart';
 import '../../features/sensors/data/location_service.dart';
 import '../../features/sensors/data/sensor_source.dart';
@@ -36,6 +39,30 @@ abstract final class ScreenshotMode {
     azimuthDeg: 172,
   );
   static const double skyFactor = 0.94;
+
+  /// The fake phone has the brightness sensor the real one on this platform
+  /// has, so every capture shows what that store's users will see: an
+  /// iPhone meters with the camera (permission already granted) and has no
+  /// light-sensor path; an Android phone has the light sensor and no camera
+  /// path (Apple 2.3.3 / 2.3.10, audit H-1).
+  static SensorCapabilities get capabilities =>
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? const SensorCapabilities(
+          orientation: true,
+          lightSensor: false,
+          camera: true,
+          cameraPermission: 'granted',
+        )
+      : const SensorCapabilities(
+          orientation: true,
+          lightSensor: true,
+          camera: false,
+        );
+
+  /// The sky chip the Meter shows for a live sensor on this platform, from
+  /// the Meter's own label function, so seeded readings match it.
+  static String get liveSkyLabel =>
+      skyStatusLabel(SkyStatus.sensor, capabilities, '');
 
   static DateTime Function() clock() {
     final Stopwatch sw = Stopwatch()..start();
@@ -164,37 +191,11 @@ abstract final class ScreenshotMode {
       sunElevationDeg: 58,
       profileName: p,
     );
+    final String live = liveSkyLabel;
     await store.writeJson(StoreKeys.readings, <Object?>[
-      reading(
-        2,
-        3310,
-        905,
-        0.96,
-        'Light sensor live',
-        35,
-        180,
-        'House roof',
-      ).toJson(),
-      reading(
-        26,
-        2280,
-        640,
-        0.71,
-        'Light sensor live',
-        35,
-        240,
-        'House roof',
-      ).toJson(),
-      reading(
-        50,
-        268,
-        790,
-        0.9,
-        'Light sensor live',
-        20,
-        205,
-        'Garden shed',
-      ).toJson(),
+      reading(2, 3310, 905, 0.96, live, 35, 180, 'House roof').toJson(),
+      reading(26, 2280, 640, 0.71, live, 35, 240, 'House roof').toJson(),
+      reading(50, 268, 790, 0.9, live, 20, 205, 'Garden shed').toJson(),
     ]);
   }
 }
@@ -227,11 +228,8 @@ class _FakeSensors implements SensorSource {
   final DateTime Function() _clock;
 
   @override
-  Future<SensorCapabilities> capabilities() async => const SensorCapabilities(
-    orientation: true,
-    lightSensor: true,
-    camera: false,
-  );
+  Future<SensorCapabilities> capabilities() async =>
+      ScreenshotMode.capabilities;
 
   /// Device->ENU matrix whose back (-z) points along [n], top up-slope.
   static Mat3 _poseForBack(Vec3 n) {
@@ -280,17 +278,25 @@ class _FakeSensors implements SensorSource {
           latitudeDeg: ScreenshotMode.lat,
           longitudeDeg: ScreenshotMode.lon,
         );
-        // The light sensor faces out of the screen: the opposite of the aim.
-        final PlaneOrientation screen = PlaneOrientation.fromNormal(
-          -ScreenshotMode.aim.normal,
-        );
+        // The light sensor and the front camera face out of the screen (the
+        // opposite of the aim); the rear camera faces along the aim. Each
+        // is lit at the same fraction of its own clear sky, so the demo
+        // sky factor is the same on both platforms and both faces.
+        final BrightnessSensorKind kind = !ScreenshotMode.capabilities.camera
+            ? BrightnessSensorKind.lightSensor
+            : camera == 'front'
+            ? BrightnessSensorKind.cameraFront
+            : BrightnessSensorKind.cameraBack;
+        final PlaneOrientation face = kind == BrightnessSensorKind.cameraBack
+            ? ScreenshotMode.aim
+            : PlaneOrientation.fromNormal(-ScreenshotMode.aim.normal);
         final double clear = PlaneOfArray.compute(
           sun: sun,
           sky: ClearSkyModel.compute(sun, altitudeM: 20),
-          plane: screen,
+          plane: face,
         ).total;
         return BrightnessSample(
-          kind: BrightnessSensorKind.lightSensor,
+          kind: kind,
           lux:
               SkyFactorModel.expectedClearLux(clear) * ScreenshotMode.skyFactor,
           saturated: false,

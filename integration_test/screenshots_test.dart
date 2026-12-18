@@ -92,7 +92,8 @@ void main() {
     }
     final Rect r = t.getRect(f);
     expect(
-      area.contains(r.topLeft) && area.contains(r.bottomRight - const Offset(0.5, 0.5)),
+      area.contains(r.topLeft) &&
+          area.contains(r.bottomRight - const Offset(0.5, 0.5)),
       isTrue,
       reason: '$what must be fully visible: $r not inside $area',
     );
@@ -107,6 +108,30 @@ void main() {
       findsNothing,
       reason: 'a location/compass/camera banner makes $name invalid (spec)',
     );
+    // No capture may name the other platform or its sensor (audit B-1/H-1).
+    final String onScreen = t
+        .widgetList<Text>(find.byType(Text))
+        .map((Text w) => w.data ?? w.textSpan?.toPlainText() ?? '')
+        .join('\n');
+    final List<Pattern> foreign = Platform.isIOS
+        ? <Pattern>[
+            'Android',
+            'Google',
+            RegExp('light sensor', caseSensitive: false),
+          ]
+        : <Pattern>[
+            'iPhone',
+            'iOS',
+            'Apple',
+            RegExp('camera', caseSensitive: false),
+          ];
+    for (final Pattern p in foreign) {
+      expect(
+        onScreen.contains(p),
+        isFalse,
+        reason: '$name shows "$p" on ${Platform.operatingSystem}',
+      );
+    }
     if (hostCapture) {
       // ignore: avoid_print
       print('SOLAR_SHOT $name');
@@ -185,7 +210,13 @@ void main() {
     await top();
     await idle(2500);
     expect(find.text('House roof · 10 × 430 W (4.30 kWp)'), findsOneWidget);
-    expect(find.text('Light sensor live'), findsOneWidget);
+    // The chip the real phone on this platform shows (audit H-1): the
+    // label comes from the Meter's own label function, and is pinned here.
+    expect(
+      ScreenshotMode.liveSkyLabel,
+      Platform.isIOS ? 'Camera live' : 'Light sensor live',
+    );
+    expect(find.text(ScreenshotMode.liveSkyLabel), findsOneWidget);
     expectFullyVisible(
       find.bySemanticsLabel(RegExp('^Estimated output')),
       'the power gauge',
@@ -235,7 +266,11 @@ void main() {
     c.read(routerProvider).go(Routes.panels);
     await waitFor(find.text('Camper van'));
     await top();
-    for (final String name in <String>['House roof', 'Garden shed', 'Camper van']) {
+    for (final String name in <String>[
+      'House roof',
+      'Garden shed',
+      'Camper van',
+    ]) {
       expectFullyVisible(
         find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
         'the $name row',

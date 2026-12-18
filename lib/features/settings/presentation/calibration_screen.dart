@@ -80,7 +80,7 @@ class CalibrationScreen extends ConsumerWidget {
           const SizedBox(height: AppSpace.xs),
           Text(
             'On a cloudless day, in the open with nothing shading the phone, hold it so the sun is '
-            'not shining straight into the ${caps?.camera == true ? 'camera' : 'sensor'} (about 45° away '
+            'not shining straight into the ${brightnessSensorIsCamera(caps) ? 'camera' : 'sensor'} (about 45° away '
             'from the sun works well), then tap the button. The sky factor will then read 100% under that sky.',
             style: t.bodyMedium,
           ),

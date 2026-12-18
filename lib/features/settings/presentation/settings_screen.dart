@@ -122,7 +122,7 @@ class SettingsScreen extends ConsumerWidget {
           header('Sky brightness'),
           SwitchListTile(
             title: Text(
-              caps?.camera == true
+              brightnessSensorIsCamera(caps)
                   ? 'Measure with the camera'
                   : 'Measure with the light sensor',
             ),

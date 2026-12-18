@@ -215,7 +215,9 @@ String skyStatusLabel(
   SensorCapabilities? caps,
   String manualLabel,
 ) {
-  final String sensor = (caps?.camera ?? false) ? 'Camera' : 'Light sensor';
+  final String sensor = brightnessSensorIsCamera(caps)
+      ? 'Camera'
+      : 'Light sensor';
   return switch (s) {
     SkyStatus.sensor => '$sensor live',
     SkyStatus.sensorSaturated => '$sensor at max',

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/app_log.dart';
@@ -41,6 +42,14 @@ class SensorCapabilities {
     camera: false,
   );
 }
+
+/// Whether the brightness sensor to name in the UI is the camera. An
+/// iPhone meters only with the camera (iOS has no ambient-light API) and
+/// the Android build never opens the camera, so the platform decides even
+/// when [caps] is still loading or reports no usable sensor. Text built
+/// from this never names the other platform's sensor.
+bool brightnessSensorIsCamera(SensorCapabilities? caps) =>
+    defaultTargetPlatform == TargetPlatform.iOS || (caps?.camera ?? false);
 
 /// Thrown into a brightness stream when the camera may not be used.
 class SensorDeniedException implements Exception {

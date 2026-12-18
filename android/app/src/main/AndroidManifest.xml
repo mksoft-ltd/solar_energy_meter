@@ -4,6 +4,11 @@
          changes the sun's position by a fraction of a degree). No fine or
          background location. Users can type a location instead. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- The permission above implies these features as REQUIRED, which would
+         hide the app from devices without location hardware. A typed
+         location works everywhere, so neither is required. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
 
     <!-- Backup is ON on purpose: panel profiles and history restore on a
          new phone, inside the user's own Google backup. The saved location

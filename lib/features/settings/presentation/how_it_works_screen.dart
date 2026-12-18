@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -6,7 +7,37 @@ import '../../../core/theme/app_theme.dart';
 class HowItWorksScreen extends StatelessWidget {
   const HowItWorksScreen({super.key});
 
-  static const List<(String, String)> sections = <(String, String)>[
+  /// The sections for [platform]. Section 4 names only the brightness
+  /// sensor this platform has: the iPhone build reads the camera's exposure
+  /// and has no light-sensor path; the Android build reads the light sensor
+  /// and never opens the camera. Neither may name the other platform
+  /// (Apple 2.3.10; Play copy never mentions the camera).
+  static List<(String, String)> sectionsFor(
+    TargetPlatform platform,
+  ) => <(String, String)>[
+    ..._modelSections,
+    if (platform == TargetPlatform.iOS) _brightnessIos else _brightnessAndroid,
+    ..._outputSections,
+  ];
+
+  static const (String, String) _brightnessIos = (
+    '4. How bright is it really?',
+    'The camera\'s automatic exposure measures how bright it is, compared with what a clear sky would '
+        'give. That "sky factor" scales the estimate down for cloud, haze and shade. No photo is taken: '
+        'only the exposure settings are read. In direct sun the camera often hits its limit; the app then '
+        'assumes clear sun. With the camera turned off in Settings, or camera access refused, you can '
+        'choose the sky condition by hand.',
+  );
+
+  static const (String, String) _brightnessAndroid = (
+    '4. How bright is it really?',
+    'The phone\'s light sensor measures how bright it is, compared with what a clear sky would give. '
+        'That "sky factor" scales the estimate down for cloud, haze and shade. In direct sun a light '
+        'sensor often hits its limit; the app then assumes clear sun. On a phone without a light sensor, '
+        'or with it turned off in Settings, you can choose the sky condition by hand.',
+  );
+
+  static const List<(String, String)> _modelSections = <(String, String)>[
     (
       '1. Where is the sun?',
       'From your location and the time, the app calculates the sun\'s height and direction with the '
@@ -24,13 +55,9 @@ class HowItWorksScreen extends StatelessWidget {
           'The app adds up the direct beam at that angle, the sky light the surface can see and the light '
           'reflected from the ground.',
     ),
-    (
-      '4. How bright is it really?',
-      'The light sensor (Android) or the camera\'s automatic exposure (iPhone) measures how bright it is, '
-          'compared with what a clear sky would give. That "sky factor" scales the estimate down for '
-          'cloud, haze and shade. In direct sun a phone sensor often hits its limit; the app then assumes '
-          'clear sun. Without a sensor you can choose the sky condition by hand.',
-    ),
+  ];
+
+  static const List<(String, String)> _outputSections = <(String, String)>[
     (
       '5. What would the panels produce?',
       'Your panel\'s rated power is scaled by the sunlight on it, reduced for cell temperature (hot panels '
@@ -55,7 +82,9 @@ class HowItWorksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpace.md),
         children: <Widget>[
-          for (final (String title, String body) in sections) ...<Widget>[
+          for (final (String title, String body) in sectionsFor(
+            defaultTargetPlatform,
+          )) ...<Widget>[
             Text(title, style: t.titleMedium),
             const SizedBox(height: AppSpace.xs),
             Text(body, style: t.bodyMedium),
