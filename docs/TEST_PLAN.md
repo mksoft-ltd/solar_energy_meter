@@ -1,36 +1,47 @@
 # Solar Energy Meter: Test plan
 
-Owner: mobile-qa-architect (pipeline stage 3). Last updated 2026-12-18.
+Owner: mobile-qa-architect (pipeline stage 3). Last updated 2026-12-18 (fix round).
 
-## Latest run (2026-12-18, Flutter 3.44.4, macOS)
+## Latest run (2026-12-18, fix round, Flutter 3.44.4, macOS)
 
 | Gate | Command | Result |
 |---|---|---|
 | Static analysis | `flutter analyze` | **No issues found** |
-| Unit + widget | `flutter test` | **305 passed, 13 skipped, 0 failed** (was 81 before this stage) |
-| Bug demonstrations | `flutter test --run-skipped` | 15 fail: the 13 skipped tests, each with the symptom described below (BUG-8 needs a DST zone such as `TZ=Europe/London`), plus 2 later Settings tests in `screens_flows_test.dart` that fail only as a knock-on of BUG-6 in the same file |
+| Unit + widget | `flutter test` | **330 passed, 0 skipped, 0 failed** |
+| Formerly skipped | `flutter test --run-skipped` | **330 passed** (nothing left to run) |
+| DST zone | `TZ=Europe/London flutter test` (and `--run-skipped`) | **330 passed** |
+| Android build | `flutter build apk --debug` | OK (no native code touched) |
+
+QA stage run (before the fix round): 305 passed, 13 skipped; `--run-skipped` failed 15
+(the 13 below plus 2 BUG-6 knock-ons in `screens_flows_test.dart`), each re-confirmed
+on the unfixed tree before fixing.
 | Screenshot journey, iOS | `integration_test/capture_ios.sh <udid>` on iPhone 17 Pro Max sim (iOS 26.0) | **passed**: 6/6 captures, 1320x2868, 6 distinct md5s, flutter drive exit 0 |
 | Screenshot journey, Android | not run (no emulator booted this session) | compiles; recipe below |
 
-Every skipped test is a **known product bug**, demonstrated and marked `skip:` so
-the suite stays green until the builder fixes it. Un-skip a test when its bug is fixed.
+Every bug below was demonstrated by a failing test, skipped until fixed. All eight are
+now **fixed in `476aa0f`** and their tests run un-skipped. The fix round added 12
+regression tests (`test/data/fix_round_persistence_test.dart`,
+`test/widgets/fix_round_regressions_test.dart`, one in `meter_controller_test.dart`),
+each verified to fail on the unfixed tree.
 
-## Known bugs (failing tests, skipped)
+## Bugs found by QA (all fixed)
 
-| ID | Severity | Where | What the user sees | Test(s) |
-|---|---|---|---|---|
-| BUG-1 | Medium | `lib/features/solar/domain/sky_factor.dart:68` (camera guard), `:197` (Smoother), `lib/features/sessions/data/records_controller.dart:61-66` | A NaN/Infinity camera exposure (e.g. `CMTimeGetSeconds` of an invalid time) passes the `<= 0` guards, gives lux = NaN, and poisons the smoothed sky factor for the rest of the meter session (output shows "–"). Saving a reading then makes `jsonEncode` throw after state was updated, so that reading **and every later one** is lost on restart. | `sky_factor_edges_test` (2), `persistence_test` (1) |
-| BUG-2 | Low | `lib/shared/widgets/common.dart:196` `parseNum`; `lib/features/solar/domain/panel_output.dart:62-71` | `double.tryParse` accepts "NaN"/"Infinity"; NaN passes every `x < min \|\| x > max` validator (panel form, location dialog, number dialogs, calibration reference). Pasting "NaN" stores NaN and breaks saving settings/profiles. | `format_test` (1), `panel_spec_test` (1) |
-| BUG-3 | Medium | `lib/features/solar/domain/energy_integrator.dart:50` | After the wall clock steps **back** during a session (manual time change, network time correction, travel), every sample is ignored until wall time catches up. A 1 h step froze the session for a full hour: 60 s at about 253 W integrated to 0.0 Wh. The saved session can also end before it starts. | `meter_controller_test` "a clock moved BACK…" |
-| BUG-4 | Cosmetic | `lib/core/utils/format.dart:9-13`, `:34-35` | The unit is picked before rounding: 99.97 W shows "100.0 W", 999.7 W "1000 W", 9999 W "10.00 kW". An azimuth of 359.6° shows "360° N". | `format_test` (2) |
-| BUG-5 | Low | `lib/features/sensors/presentation/sensor_providers.dart:144` | `LocationController.build` watches the whole settings object, so **every** settings write (including each tap on the meter's "Aim the back / Lay on panel" or "Phone / Saved panel" buttons) resets the status to "locating" and starts a new GPS fix (20 s timeout). That costs battery and makes the location chip flicker. | `location_controller_test` (1) |
-| BUG-6 | Low (debug), possible release risk | `lib/features/settings/presentation/settings_screen.dart:360`, `calibration_screen.dart:234` | The number dialogs dispose their `TextEditingController` as soon as `showDialog` returns, while the dialog is still animating out. Debug builds throw "A TextEditingController was used after being disposed" on every Save/Cancel of air temperature, magnetic declination and the calibration reference. | `screens_flows_test` "saving a number dialog…" |
-| BUG-7 | Low | `lib/features/meter/presentation/meter_screen.dart:298` | The meter's "Clear-sky on panel / Cell temp. / Of rated" Row has no Flexible/Expanded and overflows by 5.6 px on a 320 pt iPhone SE (iOS 15) at Dynamic Type xxxLarge (×1.35). | `layout_sweep_test` meter·320·×1.35 |
-| BUG-8 | Low | `lib/features/forecast/presentation/day_forecast_screen.dart:142`, `:156` | Day stepping adds or subtracts 24 h to a local midnight. In a DST zone, "Previous day" from 30 Mar skips 29 Mar and "Next day" from 25 Oct shows 25 Oct again. After that, "Today," and the now-marker are lost. | `day_forecast_dst_test` (2); run with `TZ=Europe/London` |
+| ID | Severity | Where | What the user sees | Test(s) | Status |
+|---|---|---|---|---|---|
+| BUG-1 | Medium | `lib/features/solar/domain/sky_factor.dart:68` (camera guard), `:197` (Smoother), `lib/features/sessions/data/records_controller.dart:61-66` | A NaN/Infinity camera exposure (e.g. `CMTimeGetSeconds` of an invalid time) passes the `<= 0` guards, gives lux = NaN, and poisons the smoothed sky factor for the rest of the meter session (output shows "–"). Saving a reading then makes `jsonEncode` throw after state was updated, so that reading **and every later one** is lost on restart. | `sky_factor_edges_test` (2), `persistence_test` (1) | **Fixed** `476aa0f`: non-finite samples dropped in `fromLux`/`fromCamera`, `Smoother.add` ignores them, the meter treats a non-finite raw factor as no reading; controllers encode before setting state (`LocalStore.encode`/`writeEncoded`), refuse non-finite readings/sessions, and drop non-finite curve points on write |
+| BUG-2 | Low | `lib/shared/widgets/common.dart:196` `parseNum`; `lib/features/solar/domain/panel_output.dart:62-71` | `double.tryParse` accepts "NaN"/"Infinity"; NaN passes every `x < min \|\| x > max` validator (panel form, location dialog, number dialogs, calibration reference). Pasting "NaN" stores NaN and breaks saving settings/profiles. | `format_test` (1), `panel_spec_test` (1) | **Fixed** `476aa0f`: `parseNum` returns finite values only; `PanelSpec.validate` uses NaN-failing `min <= x && x <= max` checks |
+| BUG-3 | Medium | `lib/features/solar/domain/energy_integrator.dart:50` | After the wall clock steps **back** during a session (manual time change, network time correction, travel), every sample is ignored until wall time catches up. A 1 h step froze the session for a full hour: 60 s at about 253 W integrated to 0.0 Wh. The saved session can also end before it starts. | `meter_controller_test` "a clock moved BACK…" | **Fixed** `476aa0f`: `monotonicClockProvider` (Stopwatch) is the integration timebase; session curve times and end time come from it, wall clock labels only |
+| BUG-4 | Cosmetic | `lib/core/utils/format.dart:9-13`, `:34-35` | The unit is picked before rounding: 99.97 W shows "100.0 W", 999.7 W "1000 W", 9999 W "10.00 kW". An azimuth of 359.6° shows "360° N". | `format_test` (2) | **Fixed** `476aa0f`: `Fmt.power`/`Fmt.energy` choose the unit from the rounded value; azimuth rounds then wraps |
+| BUG-5 | Low | `lib/features/sensors/presentation/sensor_providers.dart:144` | `LocationController.build` watches the whole settings object, so **every** settings write (including each tap on the meter's "Aim the back / Lay on panel" or "Phone / Saved panel" buttons) resets the status to "locating" and starts a new GPS fix (20 s timeout). That costs battery and makes the location chip flicker. | `location_controller_test` (1) | **Fixed** `476aa0f`: `LocationController.build` selects only mode, manual lat/lon/alt and onboarded |
+| BUG-6 | Low (debug), possible release risk | `lib/features/settings/presentation/settings_screen.dart:360`, `calibration_screen.dart:234` | The number dialogs dispose their `TextEditingController` as soon as `showDialog` returns, while the dialog is still animating out. Debug builds throw "A TextEditingController was used after being disposed" on every Save/Cancel of air temperature, magnetic declination and the calibration reference. | `screens_flows_test` "saving a number dialog…" | **Fixed** `476aa0f`: new `NumberEntryDialog` owns and disposes its controller in `State.dispose`; used by settings and calibration |
+| BUG-7 | Low | `lib/features/meter/presentation/meter_screen.dart:298` | The meter's "Clear-sky on panel / Cell temp. / Of rated" Row has no Flexible/Expanded and overflows by 5.6 px on a 320 pt iPhone SE (iOS 15) at Dynamic Type xxxLarge (×1.35). | `layout_sweep_test` meter·320·×1.35 | **Fixed** `476aa0f`: the three stats are equal `Expanded` columns with centred, wrapping labels |
+| BUG-8 | Low | `lib/features/forecast/presentation/day_forecast_screen.dart:142`, `:156` | Day stepping adds or subtracts 24 h to a local midnight. In a DST zone, "Previous day" from 30 Mar skips 29 Mar and "Next day" from 25 Oct shows 25 Oct again. After that, "Today," and the now-marker are lost. | `day_forecast_dst_test` (2); run with `TZ=Europe/London` | **Fixed** `476aa0f`: `_shiftDays` does calendar-day arithmetic (`DateTime(y, m, d ± 1)`) |
 
-Observations (not bugs, no test): a fractional panel count ("2.5") is accepted and
-rounded to 3. One non-numeric point in a stored session's curve drops the whole session
-on load (only reachable through a corrupted store).
+Observations (fixed in `476aa0f`, with tests): a fractional panel count ("2.5") was
+accepted and rounded to 3; it is now refused with "Whole panels only". One non-numeric
+point in a stored session's curve dropped the whole session on load; now only that
+point is dropped (`persistence_test` "a damaged session…" was updated from pinning the
+old whole-session drop to pinning the new behaviour).
 
 ## Coverage map
 
