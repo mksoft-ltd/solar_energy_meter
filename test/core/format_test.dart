@@ -33,9 +33,6 @@ void main() {
         expect(Fmt.power(999.7), '1.00 kW');
         expect(Fmt.power(9999), '10.0 kW');
       },
-      skip:
-          'BUG-4 (cosmetic): format.dart:9-13 picks the unit before rounding: '
-          '99.97 -> "100.0 W", 999.7 -> "1000 W", 9999 -> "10.00 kW"',
     );
   });
 
@@ -65,9 +62,6 @@ void main() {
     test(
       'an azimuth just under 360 reads 0°, not 360°',
       () => expect(Fmt.azimuth(359.6), '0° N'),
-      skip:
-          'BUG-4 (cosmetic): format.dart:34-35 rounds after wrapping, so 359.6° '
-          'shows as "360° N"',
     );
 
     test('hemispheres are spelled out, no minus signs', () {
@@ -120,9 +114,6 @@ void main() {
         expect(parseNum('Infinity'), isNull);
         expect(parseNum('-Infinity'), isNull);
       },
-      skip:
-          'BUG-2: common.dart:196 parseNum returns NaN/Infinity, which pass '
-          'every range validator in the app',
     );
   });
 }

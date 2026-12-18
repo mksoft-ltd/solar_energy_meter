@@ -33,7 +33,16 @@ class LocalStore {
   }
 
   Future<bool> writeJson(String key, Object value) =>
-      _prefs.setString(key, jsonEncode(value));
+      writeEncoded(key, encode(value));
+
+  /// Encodes [value] for [writeEncoded]. Throws (JsonUnsupportedObjectError)
+  /// on anything JSON cannot hold, including NaN and Infinity, so callers
+  /// encode FIRST and only then change in-memory state: a failed encode must
+  /// leave both state and storage as they were.
+  static String encode(Object value) => jsonEncode(value);
+
+  Future<bool> writeEncoded(String key, String json) =>
+      _prefs.setString(key, json);
 }
 
 abstract final class StoreKeys {
@@ -55,6 +64,18 @@ final Provider<LocalStore> localStoreProvider = Provider<LocalStore>(
       throw UnimplementedError('localStoreProvider must be overridden'),
 );
 
-/// Injectable clock (tests, screenshot mode).
+/// Injectable clock (tests, screenshot mode). Wall time: use it to LABEL
+/// things (when a reading was taken), never to measure how long something
+/// took, because the user or network time can step it backwards.
 final Provider<DateTime Function()> clockProvider =
     Provider<DateTime Function()>((Ref ref) => DateTime.now);
+
+/// Monotonic elapsed time since this provider was first read. Durations
+/// (energy integration, session length) come from here, so a wall-clock
+/// step cannot freeze or inflate them. Overridden in tests with a clock that
+/// follows fake time.
+final Provider<Duration Function()> monotonicClockProvider =
+    Provider<Duration Function()>((Ref ref) {
+      final Stopwatch sw = Stopwatch()..start();
+      return () => sw.elapsed;
+    });

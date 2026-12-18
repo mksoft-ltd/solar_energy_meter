@@ -141,17 +141,39 @@ class LocationInfo {
 class LocationController extends Notifier<LocationInfo> {
   @override
   LocationInfo build() {
-    final AppSettings s = ref.watch(settingsProvider);
-    if (s.locationMode == LocationMode.manual) {
-      if (!s.hasManualLocation) {
+    // Only the location fields: watching the whole settings object re-ran a
+    // GPS fix on EVERY settings write (each tap on the meter's mode buttons).
+    // A record compares by value, so unrelated writes do not rebuild this.
+    final ({
+      LocationMode mode,
+      double? lat,
+      double? lon,
+      double altM,
+      bool onboarded,
+    })
+    s = ref.watch(
+      settingsProvider.select(
+        (AppSettings s) => (
+          mode: s.locationMode,
+          lat: s.manualLat,
+          lon: s.manualLon,
+          altM: s.manualAltM,
+          onboarded: s.onboarded,
+        ),
+      ),
+    );
+    if (s.mode == LocationMode.manual) {
+      final double? lat = s.lat;
+      final double? lon = s.lon;
+      if (lat == null || lon == null) {
         return const LocationInfo(status: LocationStatus.manualMissing);
       }
       return LocationInfo(
         status: LocationStatus.manual,
         fix: GeoFix(
-          lat: s.manualLat!,
-          lon: s.manualLon!,
-          altM: s.manualAltM,
+          lat: lat,
+          lon: lon,
+          altM: s.altM,
           time: ref.read(clockProvider)(),
         ),
       );

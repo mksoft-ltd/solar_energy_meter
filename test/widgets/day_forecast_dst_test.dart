@@ -47,7 +47,6 @@ void main() {
       expect(find.textContaining('Today, 30 Mar 2026'), findsOneWidget);
       await unmount(tester);
     },
-    skip: true, // BUG-8: day_forecast_screen.dart:142/156 step a local date by 24 h
   );
 
   testWidgets(
@@ -62,6 +61,5 @@ void main() {
       expect(find.text('26 Oct 2026'), findsOneWidget);
       await unmount(tester);
     },
-    skip: true, // BUG-8: day_forecast_screen.dart:142/156 step a local date by 24 h
   );
 }

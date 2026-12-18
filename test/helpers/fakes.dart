@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart' as fake_time;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -238,6 +239,13 @@ List<Override> baseOverrides({
 }) => <Override>[
   localStoreProvider.overrideWithValue(store),
   clockProvider.overrideWithValue(clock),
+  // package:clock's stopwatch follows fake time inside fakeAsync/testWidgets
+  // (a real Stopwatch would not advance there). A wall-clock skew never
+  // moves it.
+  monotonicClockProvider.overrideWith((Ref ref) {
+    final Stopwatch sw = fake_time.clock.stopwatch()..start();
+    return () => sw.elapsed;
+  }),
   sensorSourceProvider.overrideWithValue(sensors ?? FakeSensors()),
   locationServiceProvider.overrideWithValue(location ?? FakeLocation()),
   storeReviewerProvider.overrideWithValue(reviewer ?? FakeReviewer()),

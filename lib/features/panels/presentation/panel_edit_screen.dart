@@ -86,10 +86,18 @@ class _PanelEditScreenState extends ConsumerState<PanelEditScreen> {
     super.dispose();
   }
 
-  String? _range(String? v, double min, double max, {bool optional = false}) {
+  String? _range(
+    String? v,
+    double min,
+    double max, {
+    bool optional = false,
+    bool wholeNumber = false,
+  }) {
     if ((v == null || v.trim().isEmpty) && optional) return null;
     final double? d = parseNum(v ?? '');
     if (d == null) return 'Enter a number';
+    // "2.5 panels" was silently rounded to 3; say so instead.
+    if (wholeNumber && d != d.roundToDouble()) return 'Whole panels only';
     String n(double x) =>
         x == x.roundToDouble() ? x.toInt().toString() : x.toString();
     if (d < min || d > max) return 'Between ${n(min)} and ${n(max)}';
@@ -261,7 +269,8 @@ class _PanelEditScreenState extends ConsumerState<PanelEditScreen> {
                   child: _field(
                     _count,
                     'Panels',
-                    validator: (String? v) => _range(v, 1, 500),
+                    validator: (String? v) =>
+                        _range(v, 1, 500, wholeNumber: true),
                   ),
                 ),
               ],

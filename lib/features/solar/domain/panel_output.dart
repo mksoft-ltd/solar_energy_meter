@@ -51,22 +51,24 @@ class PanelSpec {
     inverterEfficiencyPct: inverterEfficiencyPct ?? this.inverterEfficiencyPct,
   );
 
-  /// Validation message, or null when the spec is usable.
+  /// Validation message, or null when the spec is usable. Every check is
+  /// written as `!(min <= x && x <= max)` so NaN fails it.
   String? validate() {
+    bool within(double x, double min, double max) => min <= x && x <= max;
     if (!(ratedWattsPerPanel > 0 && ratedWattsPerPanel <= 2000)) {
       return 'Rated power per panel must be between 1 and 2000 W.';
     }
     if (panelCount < 1 || panelCount > 500) {
       return 'Number of panels must be between 1 and 500.';
     }
-    if (tempCoefficientPctPerC < -1 || tempCoefficientPctPerC > 0) {
+    if (!within(tempCoefficientPctPerC, -1, 0)) {
       return 'Temperature coefficient must be between -1 and 0 %/°C.';
     }
-    if (noctC < 20 || noctC > 80) return 'NOCT must be between 20 and 80 °C.';
-    if (systemLossesPct < 0 || systemLossesPct > 60) {
+    if (!within(noctC, 20, 80)) return 'NOCT must be between 20 and 80 °C.';
+    if (!within(systemLossesPct, 0, 60)) {
       return 'System losses must be between 0 and 60 %.';
     }
-    if (inverterEfficiencyPct < 50 || inverterEfficiencyPct > 100) {
+    if (!within(inverterEfficiencyPct, 50, 100)) {
       return 'Inverter efficiency must be between 50 and 100 %.';
     }
     return null;

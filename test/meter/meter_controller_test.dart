@@ -522,9 +522,25 @@ void main() {
           r.dispose();
         });
       },
-      skip:
-          'BUG-3: energy_integrator.dart:50 drops every sample after a '
-          'backwards clock step until wall time catches up',
     );
+
+    // Fix-round regression for the second BUG-3 symptom: the saved session's
+    // end and curve come from the monotonic clock, so a backward wall step
+    // can neither end it before it starts nor give it negative curve times.
+    test('a clock moved BACK mid-session still saves a forward session', () {
+      fakeAsync((FakeAsync async) {
+        final Rig r = recording(async);
+        r.settle(const Duration(seconds: 30));
+        r.skew = const Duration(hours: -1);
+        r.settle(const Duration(seconds: 30));
+        final MeasurementSession s =
+            r.c.read(recordingProvider.notifier).stop()!;
+        expect(s.endedAt.difference(s.startedAt).inSeconds, closeTo(60, 1));
+        expect(s.measuredSeconds, closeTo(60, 1));
+        expect(s.curve.every(((double, double) p) => p.$1 >= 0), isTrue);
+        expect(s.curve.last.$1, closeTo(60, 1));
+        r.dispose();
+      });
+    });
   });
 }

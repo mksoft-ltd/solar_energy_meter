@@ -10,11 +10,13 @@ class SettingsController extends Notifier<AppSettings> {
     ref.read(localStoreProvider).readJson(StoreKeys.settings),
   );
 
+  /// Encodes before changing state: a value JSON cannot hold (NaN) throws
+  /// here and leaves both the live settings and the stored copy unchanged.
   Future<void> update(AppSettings Function(AppSettings s) change) async {
-    state = change(state);
-    await ref
-        .read(localStoreProvider)
-        .writeJson(StoreKeys.settings, state.toJson());
+    final AppSettings next = change(state);
+    final String json = LocalStore.encode(next.toJson());
+    state = next;
+    await ref.read(localStoreProvider).writeEncoded(StoreKeys.settings, json);
   }
 
   Future<void> setManualLocation(double lat, double lon, double altM) => update(
@@ -41,8 +43,9 @@ class SettingsController extends Notifier<AppSettings> {
   /// `copyWith` cannot clear a nullable field, so this one is explicit.
   Future<void> setActiveProfile(String? id) async {
     final Map<String, Object?> j = state.toJson()..['activeProfileId'] = id;
+    final String json = LocalStore.encode(j);
     state = AppSettings.fromJson(j);
-    await ref.read(localStoreProvider).writeJson(StoreKeys.settings, j);
+    await ref.read(localStoreProvider).writeEncoded(StoreKeys.settings, json);
   }
 }
 

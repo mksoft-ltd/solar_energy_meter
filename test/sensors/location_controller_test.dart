@@ -188,8 +188,5 @@ void main() {
       expect(loc.fixes, before);
       expect(c.read(locationProvider).status, LocationStatus.ok);
     },
-    skip:
-        'BUG-5: sensor_providers.dart:144 ref.watch(settingsProvider) '
-        're-runs location on every settings write',
   );
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
+import '../../../shared/widgets/number_entry_dialog.dart';
 import '../../meter/data/meter_controller.dart';
 import '../../meter/domain/meter_engine.dart';
 import '../../sensors/data/sensor_source.dart';
@@ -208,30 +209,14 @@ class CalibrationScreen extends ConsumerWidget {
     AppSettings s,
     MeterReading r,
   ) async {
-    final TextEditingController c = TextEditingController();
     final double? known = await showDialog<double>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Reference reading'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(suffixText: 'W/m²'),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, parseNum(c.text)),
-            child: const Text('Use'),
-          ),
-        ],
+      builder: (_) => const NumberEntryDialog(
+        title: 'Reference reading',
+        suffix: 'W/m²',
+        actionLabel: 'Use',
       ),
     );
-    c.dispose();
     if (known == null || !context.mounted) return;
     final MeterReading now = ref.read(meterProvider);
     final double clearPanel = now.clearPlane.total;

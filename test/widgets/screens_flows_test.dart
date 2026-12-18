@@ -520,7 +520,6 @@ void main() {
         );
         await unmount(tester);
       },
-      skip: true, // BUG-6: settings_screen.dart:360 / calibration_screen.dart:234 dispose the controller during the dialog's exit animation
     );
 
     testWidgets('sky sensor off: the meter uses the chosen condition',

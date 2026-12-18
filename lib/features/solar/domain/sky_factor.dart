@@ -50,8 +50,11 @@ class BrightnessSample {
   /// Android light-sensor event `{kind: lux, lux, max}`.
   static BrightnessSample? fromLux(Map<dynamic, dynamic> e, DateTime now) {
     final Object? lux = e['lux'];
-    if (lux is! num) return null;
-    final double max = (e['max'] as num?)?.toDouble() ?? 0;
+    // NaN/Infinity from a misbehaving driver would poison everything
+    // downstream (smoothing, saved readings), so they stop here.
+    if (lux is! num || !lux.isFinite || lux < 0) return null;
+    final double rawMax = (e['max'] as num?)?.toDouble() ?? 0;
+    final double max = rawMax.isFinite ? rawMax : 0;
     return BrightnessSample(
       kind: BrightnessSensorKind.lightSensor,
       lux: lux.toDouble(),
@@ -65,12 +68,21 @@ class BrightnessSample {
     final double? iso = (e['iso'] as num?)?.toDouble();
     final double? t = (e['t'] as num?)?.toDouble();
     final double? n = (e['n'] as num?)?.toDouble();
-    if (iso == null || t == null || n == null || iso <= 0 || t <= 0 || n <= 0) {
+    // `!(x > 0)` rather than `x <= 0`: NaN fails every comparison, and
+    // CMTimeGetSeconds of an invalid CMTime is NaN.
+    if (iso == null || t == null || n == null) return null;
+    if (!_positiveFinite(iso) || !_positiveFinite(t) || !_positiveFinite(n)) {
       return null;
     }
-    final double minIso = (e['minIso'] as num?)?.toDouble() ?? 0;
-    final double minT = (e['minT'] as num?)?.toDouble() ?? 0;
-    final double offset = (e['offset'] as num?)?.toDouble() ?? 0;
+    final double minIso = _finiteOr((e['minIso'] as num?)?.toDouble(), 0);
+    final double minT = _finiteOr((e['minT'] as num?)?.toDouble(), 0);
+    final double offset = _finiteOr((e['offset'] as num?)?.toDouble(), 0);
+    final double lux = CameraExposure.illuminanceEquivalent(
+      iso: iso,
+      exposureS: t,
+      fNumber: n,
+    );
+    if (!lux.isFinite) return null; // e.g. a denormal exposure time.
     // At both exposure floors and still over target: the scene is brighter
     // than the camera can meter.
     final bool atFloor = iso <= minIso * 1.05 && t <= minT * 1.05;
@@ -78,15 +90,16 @@ class BrightnessSample {
       kind: e['position'] == 'front'
           ? BrightnessSensorKind.cameraFront
           : BrightnessSensorKind.cameraBack,
-      lux: CameraExposure.illuminanceEquivalent(
-        iso: iso,
-        exposureS: t,
-        fNumber: n,
-      ),
+      lux: lux,
       saturated: atFloor && offset > 0.3,
       time: now,
     );
   }
+
+  static bool _positiveFinite(double x) => x.isFinite && x > 0;
+
+  static double _finiteOr(double? x, double fallback) =>
+      x != null && x.isFinite ? x : fallback;
 }
 
 /// Exposure-meter arithmetic (ISO 2720 calibration constants).
@@ -149,7 +162,8 @@ abstract final class SkyFactorModel {
     double gain = 1,
   }) {
     final double expected = expectedClearLux(clearIrradianceOnSensor);
-    if (expected < 1000) return null; // < ~9 W/m²: not meaningful.
+    if (!(expected >= 1000)) return null; // < ~9 W/m² (or NaN): not meaningful.
+    if (!sample.lux.isFinite || !gain.isFinite) return null;
     final double ratio = sample.lux * gain / expected;
     if (sample.saturated) {
       return 1.0; // At least this bright: treat as clear sun.
@@ -176,7 +190,9 @@ abstract final class SkyFactorModel {
     required double clearIrradianceOnSensor,
     required double targetFactor,
   }) {
-    if (sample.saturated || sample.lux <= 0) return null;
+    if (sample.saturated || !(sample.lux > 0) || !sample.lux.isFinite) {
+      return null;
+    }
     final double expected = expectedClearLux(clearIrradianceOnSensor);
     if (expected < 1000 || targetFactor <= 0 || targetFactor > 1) return null;
     final double g = targetFactor * expected / sample.lux;
@@ -194,7 +210,12 @@ class Smoother {
 
   double? get value => _value;
 
+  /// Adds a sample and returns the smoothed value. A non-finite [v] is
+  /// ignored (one NaN would otherwise stick for ever, since
+  /// `prev + (NaN - prev)·a` is NaN): the held value is returned unchanged,
+  /// or [v] itself when nothing is held yet, so callers must still check.
   double add(double v, DateTime t) {
+    if (!v.isFinite) return _value ?? v;
     final double? prev = _value;
     final DateTime? at = _at;
     if (prev == null || at == null) {

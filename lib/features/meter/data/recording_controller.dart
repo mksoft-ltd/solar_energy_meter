@@ -9,11 +9,17 @@ import '../../solar/domain/energy_integrator.dart';
 class RecordingState {
   const RecordingState({
     required this.startedAt,
+    required this.startedElapsed,
     required this.profile,
     required this.integrator,
     required this.revision,
   });
+
+  /// Wall time at start: the session's label.
   final DateTime startedAt;
+
+  /// Monotonic time at start: all durations are measured from here.
+  final Duration startedElapsed;
   final PanelProfile profile;
   final EnergyIntegrator integrator;
 
@@ -36,6 +42,7 @@ class RecordingController extends Notifier<RecordingState?> {
     if (state != null) return;
     state = RecordingState(
       startedAt: ref.read(clockProvider)(),
+      startedElapsed: ref.read(monotonicClockProvider)(),
       profile: profile,
       integrator: EnergyIntegrator(),
       revision: 0,
@@ -43,12 +50,15 @@ class RecordingController extends Notifier<RecordingState?> {
     ref.read(sensorDemandProvider.notifier).acquire(holder);
   }
 
+  /// [t] labels the sample; its place on the timebase is read from the
+  /// monotonic clock, so a wall-clock change mid-session is harmless.
   void addSample(DateTime t, double watts) {
     final RecordingState? s = state;
     if (s == null) return;
-    s.integrator.add(t, watts);
+    s.integrator.add(t, watts, elapsed: ref.read(monotonicClockProvider)());
     state = RecordingState(
       startedAt: s.startedAt,
+      startedElapsed: s.startedElapsed,
       profile: s.profile,
       integrator: s.integrator,
       revision: s.revision + 1,
@@ -61,10 +71,16 @@ class RecordingController extends Notifier<RecordingState?> {
     if (s == null) return null;
     state = null;
     ref.read(sensorDemandProvider.notifier).release(holder);
-    final DateTime end = ref.read(clockProvider)();
+    // The end is the start label plus monotonic duration, so a session can
+    // never end before it starts however the wall clock moved meanwhile.
+    final Duration length =
+        ref.read(monotonicClockProvider)() - s.startedElapsed;
+    final DateTime end = s.startedAt.add(
+      length.isNegative ? Duration.zero : length,
+    );
     final EnergyIntegrator i = s.integrator;
     return MeasurementSession(
-      id: 's${end.microsecondsSinceEpoch}',
+      id: 's${ref.read(clockProvider)().microsecondsSinceEpoch}',
       startedAt: s.startedAt,
       endedAt: end,
       profileName: s.profile.name,
@@ -75,7 +91,7 @@ class RecordingController extends Notifier<RecordingState?> {
       measuredSeconds: i.measuredDuration.inSeconds,
       curve: <(double, double)>[
         for (final PowerSample p in i.curve)
-          (p.time.difference(s.startedAt).inMilliseconds / 1000, p.watts),
+          ((p.elapsed - s.startedElapsed).inMilliseconds / 1000, p.watts),
       ],
     );
   }

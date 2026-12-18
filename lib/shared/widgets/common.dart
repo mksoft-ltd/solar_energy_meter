@@ -148,12 +148,16 @@ class Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme t = Theme.of(context).textTheme;
+    final TextAlign? align = crossAxisAlignment == CrossAxisAlignment.center
+        ? TextAlign.center
+        : null;
     return Column(
       crossAxisAlignment: crossAxisAlignment,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
           label,
+          textAlign: align,
           style: t.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -161,6 +165,7 @@ class Stat extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           value,
+          textAlign: align,
           style: t.titleMedium?.copyWith(
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
@@ -192,5 +197,10 @@ class EstimateNote extends StatelessWidget {
   }
 }
 
-/// Parses a number typed with either decimal separator.
-double? parseNum(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
+/// Parses a number typed with either decimal separator. Only finite values:
+/// `double.tryParse` also accepts "NaN" and "Infinity", and NaN slips past
+/// every `x < min || x > max` range check.
+double? parseNum(String s) {
+  final double? v = double.tryParse(s.trim().replaceAll(',', '.'));
+  return v != null && v.isFinite ? v : null;
+}

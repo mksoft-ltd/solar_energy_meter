@@ -295,25 +295,35 @@ class _PowerCard extends ConsumerWidget {
           const SizedBox(height: AppSpace.md),
           _SkyBar(reading: r),
           const SizedBox(height: AppSpace.md),
+          // Equal thirds, labels wrap: at 320 pt with xxxLarge text the three
+          // unconstrained columns overflowed the row.
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Stat(
-                label: 'Clear-sky on panel',
-                value: Fmt.irradiance(r.clearPlane.total),
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Expanded(
+                child: Stat(
+                  label: 'Clear-sky on panel',
+                  value: Fmt.irradiance(r.clearPlane.total),
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                ),
               ),
-              Stat(
-                label: 'Cell temp.',
-                value: r.output.cellTempC.isFinite
-                    ? '${r.output.cellTempC.round()} °C'
-                    : '–',
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Expanded(
+                child: Stat(
+                  label: 'Cell temp.',
+                  value: r.output.cellTempC.isFinite
+                      ? '${r.output.cellTempC.round()} °C'
+                      : '–',
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                ),
               ),
-              Stat(
-                label: 'Of rated',
-                value: rated > 0 ? Fmt.percent(r.output.acWatts / rated) : '–',
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Expanded(
+                child: Stat(
+                  label: 'Of rated',
+                  value: rated > 0
+                      ? Fmt.percent(r.output.acWatts / rated)
+                      : '–',
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                ),
               ),
             ],
           ),
@@ -354,30 +364,40 @@ class _PowerCard extends ConsumerWidget {
   ) async {
     final DateTime now = ref.read(clockProvider)();
     final SensorCapabilities? caps = ref.read(capabilitiesProvider).value;
-    await ref
-        .read(readingsProvider.notifier)
-        .add(
-          SavedReading(
-            id: 'r${now.microsecondsSinceEpoch}',
-            time: now,
-            watts: r.output.acWatts,
-            irradiance: r.irradiance,
-            skyFactor: r.skyFactor,
-            skyLabel: skyStatusLabel(
-              r.skyStatus,
-              caps,
-              ref.read(settingsProvider).manualSky.label,
-            ),
-            tiltDeg: r.plane.tiltDeg,
-            azimuthDeg: r.plane.azimuthDeg,
-            sunElevationDeg: r.sun?.elevationDeg ?? 0,
-            profileName: profile.name,
-          ),
-        );
+    final SavedReading reading = SavedReading(
+      id: 'r${now.microsecondsSinceEpoch}',
+      time: now,
+      watts: r.output.acWatts,
+      irradiance: r.irradiance,
+      skyFactor: r.skyFactor,
+      skyLabel: skyStatusLabel(
+        r.skyStatus,
+        caps,
+        ref.read(settingsProvider).manualSky.label,
+      ),
+      tiltDeg: r.plane.tiltDeg,
+      azimuthDeg: r.plane.azimuthDeg,
+      sunElevationDeg: r.sun?.elevationDeg ?? 0,
+      profileName: profile.name,
+    );
+    bool saved = true;
+    try {
+      await ref.read(readingsProvider.notifier).add(reading);
+    } on ArgumentError {
+      saved = false; // Non-finite values: nothing meaningful to keep.
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Reading saved to History')));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            saved
+                ? 'Reading saved to History'
+                : 'No valid reading to save yet. Try again in a moment.',
+          ),
+        ),
+      );
   }
 }
 

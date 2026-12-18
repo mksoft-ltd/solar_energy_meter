@@ -16,11 +16,14 @@ class ProfilesController extends Notifier<List<PanelProfile>> {
     ];
   }
 
+  /// Encode first, then state, then write: an unencodable profile (NaN)
+  /// throws without changing anything.
   Future<void> _save(List<PanelProfile> list) async {
-    state = List<PanelProfile>.unmodifiable(list);
-    await ref.read(localStoreProvider).writeJson(StoreKeys.profiles, <Object?>[
+    final String json = LocalStore.encode(<Object?>[
       for (final PanelProfile p in list) p.toJson(),
     ]);
+    state = List<PanelProfile>.unmodifiable(list);
+    await ref.read(localStoreProvider).writeEncoded(StoreKeys.profiles, json);
   }
 
   String newId() => 'p${ref.read(clockProvider)().microsecondsSinceEpoch}';

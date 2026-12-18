@@ -4,22 +4,25 @@ import '../../features/solar/domain/vec3.dart';
 /// Display formatting. Estimates are rounded on purpose: showing "2.8 kW"
 /// rather than "2,843.27 W" is part of not over-claiming precision.
 abstract final class Fmt {
-  static String power(double watts) {
-    if (!watts.isFinite) return '–';
-    final double w = watts.abs();
-    if (w >= 10000) return '${(watts / 1000).toStringAsFixed(1)} kW';
-    if (w >= 1000) return '${(watts / 1000).toStringAsFixed(2)} kW';
-    if (w >= 100) return '${watts.round()} W';
-    return '${watts.toStringAsFixed(1)} W';
-  }
+  static String power(double watts) =>
+      watts.isFinite ? _scaled(watts, 'W', kiloDigits: 1) : '–';
 
-  static String energy(double wattHours) {
-    if (!wattHours.isFinite) return '–';
-    if (wattHours.abs() >= 1000) {
-      return '${(wattHours / 1000).toStringAsFixed(2)} kWh';
+  static String energy(double wattHours) =>
+      wattHours.isFinite ? _scaled(wattHours, 'Wh', kiloDigits: 2) : '–';
+
+  /// x.x unit below 100, whole units below 1000, then kilo-units with two
+  /// decimals (and [kiloDigits] from 10 k). Each tier is chosen by the value
+  /// AS ROUNDED for display, so 99.97 W reads "100 W", never "100.0 W".
+  static String _scaled(double v, String unit, {required int kiloDigits}) {
+    bool under(double x, int digits, double limit) =>
+        (double.parse(x.abs().toStringAsFixed(digits))) < limit;
+    if (under(v, 1, 100)) return '${v.toStringAsFixed(1)} $unit';
+    if (v.abs().round() < 1000) return '${v.round()} $unit';
+    final double k = v / 1000;
+    if (kiloDigits == 1 && !under(k, 2, 10)) {
+      return '${k.toStringAsFixed(1)} k$unit';
     }
-    if (wattHours.abs() >= 100) return '${wattHours.round()} Wh';
-    return '${wattHours.toStringAsFixed(1)} Wh';
+    return '${k.toStringAsFixed(2)} k$unit';
   }
 
   static String kWh(double kwh) =>
@@ -31,8 +34,9 @@ abstract final class Fmt {
   static String deg(double d, {int digits = 0}) =>
       '${d.toStringAsFixed(digits)}°';
 
+  /// Rounded, then wrapped: 359.6° reads "0° N", never "360° N".
   static String azimuth(double az) =>
-      '${wrap360(az).round()}° ${compassPoint(az)}';
+      '${wrap360(az).round() % 360}° ${compassPoint(az)}';
 
   static String percent(double f) => '${(f * 100).round()}%';
 

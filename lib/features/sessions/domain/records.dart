@@ -45,6 +45,14 @@ class MeasurementSession {
     note: note ?? this.note,
   );
 
+  /// JSON cannot hold NaN/Infinity; a session whose totals are non-finite
+  /// is refused by the store (curve points are filtered in [toJson]).
+  bool get isPersistable =>
+      ratedWatts.isFinite &&
+      wattHours.isFinite &&
+      peakWatts.isFinite &&
+      averageWatts.isFinite;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
     'start': startedAt.millisecondsSinceEpoch,
@@ -56,7 +64,8 @@ class MeasurementSession {
     'avg': averageWatts,
     'secs': measuredSeconds,
     'curve': <List<double>>[
-      for (final (double t, double w) in curve) <double>[t, w],
+      for (final (double t, double w) in curve)
+        if (t.isFinite && w.isFinite) <double>[t, w],
     ],
     'note': note,
   };
@@ -67,7 +76,13 @@ class MeasurementSession {
       final List<(double, double)> curve = <(double, double)>[
         for (final Object? p
             in (j['curve'] as List<dynamic>? ?? const <dynamic>[]))
-          if (p is List && p.length == 2)
+          // One malformed point costs that point, not the whole session.
+          if (p is List &&
+              p.length == 2 &&
+              p[0] is num &&
+              p[1] is num &&
+              (p[0] as num).isFinite &&
+              (p[1] as num).isFinite)
             ((p[0] as num).toDouble(), (p[1] as num).toDouble()),
       ];
       return MeasurementSession(
@@ -118,6 +133,15 @@ class SavedReading {
   final double sunElevationDeg;
   final String profileName;
   final String note;
+
+  /// JSON cannot hold NaN/Infinity; such a reading is refused by the store.
+  bool get isPersistable =>
+      watts.isFinite &&
+      irradiance.isFinite &&
+      skyFactor.isFinite &&
+      tiltDeg.isFinite &&
+      azimuthDeg.isFinite &&
+      sunElevationDeg.isFinite;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,

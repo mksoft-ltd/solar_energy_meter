@@ -261,10 +261,15 @@ void main() {
             '{"id":"broken","t":"yesterday"}]',
       });
       final ProviderContainer c = launch(store);
-      // Note: one non-numeric curve point drops that whole session.
+      // A non-numeric curve point drops that point, not the session (fix
+      // round: this used to pin the whole-session drop noted in TEST_PLAN).
       expect(
         c.read(sessionsProvider).map((MeasurementSession s) => s.id),
-        <String>['good'],
+        <String>['bad-curve', 'good'],
+      );
+      expect(
+        c.read(sessionsProvider).first.curve,
+        <(double, double)>[(0, 1)],
       );
       expect(c.read(readingsProvider).single.id, 'r');
     });
@@ -317,9 +322,6 @@ void main() {
           contains('good'),
         );
       },
-      skip:
-          'BUG-1: records_controller.dart:62-66 sets state then jsonEncode '
-          'throws on NaN; every later reading is lost on restart',
     );
   });
 }

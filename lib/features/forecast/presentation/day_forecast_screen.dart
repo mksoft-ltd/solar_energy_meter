@@ -138,9 +138,7 @@ class _DayForecastScreenState extends ConsumerState<DayForecastScreen> {
             children: <Widget>[
               IconButton(
                 tooltip: 'Previous day',
-                onPressed: () => setState(
-                  () => _day = _day.subtract(const Duration(days: 1)),
-                ),
+                onPressed: () => setState(() => _day = _shiftDays(_day, -1)),
                 icon: const Icon(Icons.chevron_left),
               ),
               Expanded(
@@ -152,8 +150,7 @@ class _DayForecastScreenState extends ConsumerState<DayForecastScreen> {
               ),
               IconButton(
                 tooltip: 'Next day',
-                onPressed: () =>
-                    setState(() => _day = _day.add(const Duration(days: 1))),
+                onPressed: () => setState(() => _day = _shiftDays(_day, 1)),
                 icon: const Icon(Icons.chevron_right),
               ),
             ],
@@ -253,3 +250,10 @@ class _DayForecastScreenState extends ConsumerState<DayForecastScreen> {
     return ' ($pct% more than your angle)';
   }
 }
+
+/// Calendar-day arithmetic on a local date. Adding `Duration(days: 1)` adds
+/// 24 h, but a local day is 23 h or 25 h across a daylight-saving change, so
+/// stepping from one local midnight by 24 h skips or repeats a date.
+/// `DateTime` normalises day overflow (31 Mar + 1 = 1 Apr).
+DateTime _shiftDays(DateTime day, int days) =>
+    DateTime(day.year, day.month, day.day + days);

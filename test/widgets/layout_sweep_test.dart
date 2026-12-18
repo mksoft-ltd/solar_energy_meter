@@ -54,12 +54,7 @@ void main() {
   for (final (String sizeName, Size size) in sizes) {
     for (final double scale in <double>[1.0, 1.35]) {
       for (final String route in routes) {
-        // BUG-7: meter_screen.dart:298, the "Clear-sky on panel / Cell temp.
-        // / Of rated" Row has no Expanded/Flexible and overflows by 5.6 px
-        // at 320 pt with iOS xxxLarge text (×1.35).
-        final bool bug7 =
-            route == Routes.meter && size.width == 320 && scale > 1;
-        testWidgets('$route · $sizeName · text ×$scale', skip: bug7, (WidgetTester tester) async {
+        testWidgets('$route · $sizeName · text ×$scale', (WidgetTester tester) async {
           tester.view.devicePixelRatio = 2;
           tester.view.physicalSize = size * 2;
           tester.platformDispatcher.textScaleFactorTestValue = scale;

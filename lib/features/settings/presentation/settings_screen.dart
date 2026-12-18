@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
+import '../../../shared/widgets/number_entry_dialog.dart';
 import '../../review/review_prompter.dart';
 import '../../sensors/data/sensor_source.dart';
 import '../../sensors/presentation/sensor_providers.dart';
@@ -315,49 +316,18 @@ class SettingsScreen extends ConsumerWidget {
     bool signed = false,
     required Future<void> Function(double) onSave,
   }) async {
-    final TextEditingController c = TextEditingController(
-      text: initial.toStringAsFixed(1),
-    );
     final double? v = await showDialog<double>(
       context: context,
-      builder: (BuildContext ctx) {
-        String? error;
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter set) => AlertDialog(
-            title: Text(title),
-            content: TextField(
-              controller: c,
-              autofocus: true,
-              keyboardType: TextInputType.numberWithOptions(
-                decimal: true,
-                signed: signed,
-              ),
-              decoration: InputDecoration(suffixText: suffix, errorText: error),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  final double? d = parseNum(c.text);
-                  if (d == null || d < min || d > max) {
-                    set(
-                      () => error = 'Between ${min.round()} and ${max.round()}',
-                    );
-                    return;
-                  }
-                  Navigator.pop(ctx, d);
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (_) => NumberEntryDialog(
+        title: title,
+        initialText: initial.toStringAsFixed(1),
+        suffix: suffix,
+        signed: signed,
+        validate: (double? d) => d == null || d < min || d > max
+            ? 'Between ${min.round()} and ${max.round()}'
+            : null,
+      ),
     );
-    c.dispose();
     if (v != null) await onSave(v);
   }
 

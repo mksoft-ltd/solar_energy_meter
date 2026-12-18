@@ -63,9 +63,6 @@ void main() {
         expect(ok.copyWith(systemLossesPct: double.nan).validate(), isNotNull);
         expect(ok.copyWith(inverterEfficiencyPct: double.nan).validate(), isNotNull);
       },
-      skip:
-          'BUG-2: panel_output.dart:62-71 range checks pass NaN for gamma, '
-          'NOCT, losses and inverter efficiency',
     );
   });
 

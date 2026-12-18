@@ -114,9 +114,6 @@ void main() {
           isNull,
         );
       },
-      skip:
-          'BUG-1: sky_factor.dart:68 lets NaN/Infinity exposure through '
-          '(NaN fails every <= 0 check), producing lux = NaN',
     );
   });
 
@@ -282,9 +279,6 @@ void main() {
         final double v = s.add(0.8, t.add(const Duration(seconds: 1)));
         expect(v.isFinite, isTrue);
       },
-      skip:
-          'BUG-1: sky_factor.dart:197 Smoother.add accepts NaN and never '
-          'recovers',
     );
   });
 }

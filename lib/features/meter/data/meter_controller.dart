@@ -107,7 +107,7 @@ class MeterController extends Notifier<MeterReading> {
       declinationDeg: decl ?? 0,
       settings: s,
     );
-    if (raw == null) {
+    if (raw == null || !raw.isFinite) {
       return held != null
           ? (held, SkyStatus.sensorHolding)
           : (manual, SkyStatus.waiting);
