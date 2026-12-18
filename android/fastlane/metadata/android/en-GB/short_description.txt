@@ -1,0 +1,1 @@
+Estimate solar panel output live from the sun, your panel angle and the sky

@@ -1,0 +1,1 @@
+irradiance,pv,tilt,sun,sunlight,watt,kwh,power,roof,rv,camper,van,balcony,portable,offgrid

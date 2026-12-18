@@ -1,0 +1,45 @@
+Point your phone the way a solar panel faces and Solar Energy Meter estimates what that panel would produce right now: here, at this angle, under this sky.
+
+Use it to compare roof faces, backyard spots, campsites and panel angles before you fix anything in place. Every figure is shown as an estimate, and the app explains how each one is made.
+
+LIVE ESTIMATE
+• Estimated output in watts for your panels, and the sunlight on the panel in W/m² (irradiance)
+• The sun's elevation and direction, and the sunlight a clear sky would give at this angle
+• A sky factor: how much of a clear sky's light is reaching you, read from the iPhone camera's exposure settings or set by hand
+• Aim the back of the phone the way a panel would face, or lay the phone flat on the panel
+
+FIND THE ANGLE
+• See how many degrees the panel is off the sun
+• Hints such as "tilt 10° steeper and turn 15° clockwise" bring it into line
+
+PLAN THE DAY
+• A clear-sky power curve for the day, with sunrise, sunset and the estimated kWh
+• The fixed tilt and direction that would collect the most clear-sky sunlight that day, with its kWh
+• Step forward and back to other days
+
+KEEP A RECORD OF EACH SPOT
+• Record a session to get estimated energy (Wh), peak, average and a power curve, then save it with a note
+• Save a one-tap reading of a spot and compare it later in History
+• Keep the app open while recording: time in the background is not counted
+
+YOUR OWN PANELS
+• A profile for each array (roof, shed, camper van) with rated watts, panel count, temperature coefficient, system losses and inverter efficiency
+• Type in the mounting angle, or lay the phone on a mounted panel to capture its tilt and direction
+• Until you add a profile, a typical 400 W panel is used
+
+FINE-TUNE THE ESTIMATE
+• Type in a location, choose the sky condition by hand, and set the air temperature and the ground around the panel
+• Optionally tune the sky reading in clear sun, or against a reference W/m² value
+
+HONEST ABOUT EVERY NUMBER
+Every number is an estimate. The app combines a standard sun-position and clear-sky model with your phone's motion sensors and a brightness reading. A phone is not a pyranometer: its sensors are uncalibrated, they don't see light the way a solar cell does, they can be shaded by your hand, and they max out in direct sun. A compass near metal, including a panel frame, can be tens of degrees out. Use the readings to compare spots, angles and times of day, not to design a system or to predict what an installation will produce. The day view assumes a cloudless day; it is not a weather forecast. The "How the estimate works" screen in the app shows each step and its limits.
+
+PRIVACY
+Location is used only to work out where the sun is, and approximate location is enough. You can type a location in instead. The camera is used only to read its automatic exposure settings, which show how bright the sky is. No photo or video is taken, shown or saved. If you turn camera access off, you can set the sky condition by hand.
+
+There is no account, no tracking and no ads. Your panels, sessions and readings stay on your phone, and nothing is sent to us or anyone else. No internet connection is needed to use the meter.
+
+WHO IT'S FOR
+Homeowners comparing roof faces or backyard spots, owners of portable, camper van, RV, boat or balcony panels deciding where to put them, and anyone curious about sun angle and irradiance.
+
+Privacy policy: https://mksoft-ltd.github.io/solar_energy_meter/privacy_policy.html

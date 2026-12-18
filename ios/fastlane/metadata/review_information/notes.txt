@@ -1,0 +1,32 @@
+ABOUT THE APP
+Solar Energy Meter estimates what a solar panel would produce at the user's spot, angle and moment. It combines a standard sun-position and clear-sky model with the phone's motion sensors and a sky-brightness reading. Every figure is labelled as an estimate; the app does not present itself as a measuring instrument. The info button at the top of the Meter opens "How the estimate works", which explains the method and its limits.
+Paid upfront. No account or login, no in-app purchase, no subscription, no ads, no analytics, no server. The app makes no network requests of its own and all data stays on the device.
+
+FIRST LAUNCH
+Three onboarding pages, then "Continue". iOS asks for location (approximate is enough; the prompt defaults to Precise: Off). When the Meter first runs, iOS asks for camera access.
+
+WHY THE CAMERA IS USED WITH NO PREVIEW
+iPhone has no public ambient-light-sensor API, so the app runs an AVCaptureSession only to read the camera's automatic exposure settings (ISO, shutter duration, aperture), which show how bright the sky is. There is no preview, photo output or movie output: frames are discarded unread, and nothing is saved or transmitted. While the Meter (or another screen that reads the sensors) is open, iOS shows the green camera indicator; this is expected. The camera stops when the user leaves those screens, turns the sky reading off, or the app goes to the background. "Aim the back" uses the rear camera; "Lay on panel" uses the front camera.
+
+IF PERMISSIONS ARE DENIED
+- Camera denied: a banner reads "Camera access is off" and the sky condition is set by hand (Settings > "Sky condition (when not measured)"). Everything else works.
+- Location denied: Settings > Location > "Enter a location", then type a latitude and longitude (for example 37.33 and -122.01).
+
+MEANINGFUL OUTPUT INDOORS, AT NIGHT OR WITHOUT SUN
+Indoors the camera sees little light, so the estimate is low. To see typical clear-sky figures:
+1. Settings > Sky brightness: switch off "Measure with the camera". The sky condition then defaults to "Clear sun" (change it under "Sky condition (when not measured)").
+2. Panels > "Add panel": rated power 400, panels 1, Tilt 35, Facing 180, then Save. The first panel becomes the active one.
+3. Meter > "Panel angle" card: choose "Saved panel". The estimate now uses the saved angle instead of how the phone is held.
+If the sun is below the horizon at the reviewer's location, the Meter says so. Tap "Day forecast" on the Meter for the clear-sky power curve, kWh, sunrise, sunset and the fixed angle that collects the most sun that day; the arrows step between days.
+
+THINGS TO TRY
+- Meter: tilt and turn the phone; the "Panel angle" card shows how far the plane is off the sun and a hint to line it up.
+- "Save reading" stores a snapshot in History.
+- "Start session", wait a minute, "Stop", then Save: estimated energy, peak and a power curve, kept in History.
+- Panels > a profile > "Measure with the phone" captures a panel's tilt and direction.
+- Settings > "Rate the app" opens the App Store page; "Help and support" and "Privacy policy" open Safari.
+
+PERMISSIONS
+Location (when in use, approximate): to compute the sun's position and true north. Camera: exposure settings only, as above. Motion (CoreMotion device motion) needs no permission. No background location, photos, microphone, contacts or tracking.
+
+Contact: info@froggyeye.com
