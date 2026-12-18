@@ -1,17 +1,12 @@
-# solar_energy_meter
+# Solar Energy Meter
 
-A new Flutter project.
+Estimates the sunlight on a surface at your spot and angle, and what your solar
+panels would produce from it, live. Flutter app (iOS + Android), local-first.
 
-## Getting Started
+- Product spec: `docs/PRODUCT_SPEC.md`
+- Pipeline status: `PIPELINE.md`
+- Run tests: `flutter test`
+- Screenshot/demo mode: `flutter run --dart-define=SCREENSHOT_MODE=true` (debug/profile only)
+- iOS uses CocoaPods (SPM disabled in `pubspec.yaml`); see `ios/Podfile`.
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+© 2026 Froggy Eye Ltd
