@@ -465,7 +465,7 @@ class _PlaneCard extends ConsumerWidget {
               segments: const <ButtonSegment<PanelFace>>[
                 ButtonSegment<PanelFace>(
                   value: PanelFace.back,
-                  label: Text('Aim back of phone'),
+                  label: Text('Aim the back'),
                 ),
                 ButtonSegment<PanelFace>(
                   value: PanelFace.screen,

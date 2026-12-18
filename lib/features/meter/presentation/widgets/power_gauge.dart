@@ -36,7 +36,8 @@ class PowerGauge extends StatelessWidget {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.only(top: AppSpace.md),
-            child: child,
+            // Keep the readout inside the arc.
+            child: SizedBox(width: size * 0.66, child: child),
           ),
         ),
       ),
