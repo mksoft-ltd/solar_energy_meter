@@ -89,4 +89,78 @@ Scope: Apple App Store (iPhone only) and Google Play (phones). Paid upfront £2.
 
 The binary-level privacy posture is clean and verified on artifacts: purpose strings match the linked APIs exactly, there is no network, the labels are correct, and there is no tracking. The store text is honest and platform-correct. Two platform-leak defects remain, the same class of defect a Play-captured set caused in Aug 2026. One is in the shipped iOS UI and its honesty screenshot: "(Android)". The other is in the iOS screenshot harness: "Light sensor live" on shot 1. Both are small Dart fixes, and both must land before the iOS binary and screenshots are produced.
 
-Verdict: FAIL — B-1 iOS app text names "Android" in How the estimate works (how_it_works_screen.dart:29, Apple 2.3.10, also in screenshot 6); H-1 iOS screenshot fakes render "Light sensor live" on shot 1 (screenshot_mode.dart:230-234, screenshots_test.dart:188, Apple 2.3.3)
+Original verdict (2026-12-18, at `b039e7b`, **superseded by the re-verification below; do not act on it**): FAIL on B-1 and H-1.
+
+---
+
+## Re-verification of fix round 4 (2026-12-18, at `d77f492`)
+
+The original auditor re-checked this round independently, on artifacts rebuilt from `d77f492`. The builder's notes were not taken as evidence.
+- **Builds:** `flutter build ios --no-codesign` and `flutter build apk --release` both exit 0.
+- **Checks:** `flutter analyze` is clean, and `flutter test` passes **365/365**.
+- **Diff read:** `git diff 1d618d2..d77f492` (10 files).
+
+### Finding by finding
+
+| ID | Status | Evidence |
+|---|---|---|
+| **B-1** (2.3.10) | **Closed** | `how_it_works_screen.dart` now builds its sections per platform. iOS section 4: "The camera's automatic exposure measures how bright it is… No photo is taken". Android section 4: "The phone's light sensor measures…". The rebuilt iOS `App.framework` has no "(Android)" sentence. iOS capture 06 shows the iOS wording, and sections 1–5 are visible with no platform name. |
+| **P-L1** (Play) | **Closed** | The Android variant names neither the camera nor the iPhone. |
+| Two further leaks the builder found | **Closed** | `brightnessSensorIsCamera(caps)` (`sensor_source.dart`) decides by platform first, then by capability. It drives the Settings switch label ("Measure with the camera" / "…light sensor"), the Meter sky chip and the calibration hint. Before the fix, iOS showed "Light sensor" while `caps` was still loading. |
+| **H-1** (2.3.3) | **Closed** | The iOS fakes are now camera-shaped: `camera: true, lightSensor: false, cameraPermission: 'granted'`, with `cameraBack`/`cameraFront` samples lit to the same 94% sky factor. Seeded reading labels come from the Meter's own `skyStatusLabel`. `screenshots_test.dart` pins "Camera live" on iOS and "Light sensor live" on Android, and fails any shot whose on-screen text contains the other platform's words. On iOS those are Android, Google and light sensor; on Android they are iPhone, iOS, Apple and camera. |
+| **L-3** | **Closed** | `aapt2 dump badging`: `uses-feature-not-required` for `android.hardware.location` and `android.hardware.location.network`. |
+| **L-1** | **Accepted, open (Low)** | `integration_test.framework` is still embedded and registered in the iOS release app (`_OBJC_CLASS_$_IntegrationTestPlugin`). The builder reports that excluding the pod breaks the build under Flutter 3.44. Same assessment as before: it links only UIKit, Foundation and Flutter, with no XCTest link and no required-reason API, so it is not an upload or review risk. |
+
+### Remaining "Android" / "Light sensor" strings in the iOS `App.framework` and whether an iPhone user can see them
+
+| String | Origin | Reachable on iPhone? |
+|---|---|---|
+| `_isKeyMessageFromAndroidIME`, `AndroidOverscrollIndicator` (×2), `RawKeyEventDataAndroid`, `_useAndroidScrollbar` | Flutter framework identifiers (class and field names) | **No.** These are symbol names, not UI text. |
+| "Permission definitions are not found… AndroidManifest.xml on Android or the Info.plist on iOS" | geolocator's `PermissionDefinitionsNotFoundException` message | **No.** `location_service.dart:82-141` catches every geolocator error into `appLog`, which prints only under `kDebugMode`. No caught exception's text reaches a widget: banners and snackbars use hard-coded copy. The plist keys exist, so the exception cannot fire anyway. |
+| "Light sensor" (1 occurrence) | `skyStatusLabel` fallback and the calibration kind name `BrightnessSensorKind.lightSensor` | **No.** `brightnessSensorIsCamera` returns true on iOS unconditionally, so the chip, switch and hint always say "Camera". The iOS native bridge emits only `kind: 'camera'` samples (`SensorsPlugin.swift:219`), so no light-sensor gain key can be created on an iPhone. iOS and Android backups do not cross platforms. |
+
+On Android, the camera texts are equally unreachable. `SensorsBridge.kt:44` always reports `"camera" to false`, so `cameraBlocked`, the "Camera access is off" banner, "Measure with the camera" and the Rear/Front camera calibration labels cannot render.
+
+### iOS captures (`build/screenshots/ios-467D0078-5700-4B21-BCD3-F963D4C193FF/`): all six opened
+
+All six are 1320×2868 and pairwise distinct (md5). Status bar shows 09:41, full battery, dark appearance. No permission or compass banner appears in any shot.
+
+| Shot | Required element (spec) | Checked |
+|---|---|---|
+| 01_meter | Power gauge "≈ 3.01 kW", 927 W/m² | Chips read **Location · Camera live · Compass good**. Sky factor 94%, "Measured brightness vs. a clear sky". No other-platform word. |
+| 02_angle | Panel angle card | Tilt 33°, Facing 171° S, Off the sun 6°, with the hint "tilt 5° flatter and turn 7° anticlockwise". The estimate note is visible. |
+| 03_forecast | "Best fixed angle for this day" with the curve above it | ≈ 26.9 kWh clear-sky curve, sunrise and sunset, best angle Tilt 15° facing 180° S ("Best for this one day only…"), and the cloudless-day disclaimer. |
+| 04_session | "Estimated power" curve | "South roof, before the new panels": 2.07 kWh, average 2.76 kW, peak 3.42 kW, 45 min. These figures are consistent (2.76 kW × 0.75 h ≈ 2.07 kWh). Estimate note visible. |
+| 05_panels | All three profile rows | House roof (active), Garden shed, Camper van; "Add panel" FAB. |
+| 06_how_it_works | First section title | Sections 1–5 plus the start of "Limits". Section 4 is the iOS camera wording. There is no "Android" and no "light sensor". |
+
+Against 2.3.3/2.3.10 the set passes. These are raw captures: the headline framing from `store_assets/screenshot_specs.md` is applied at stage 7, so the framed PNGs still need opening once (prerequisite P-5). The **Play set has not been captured yet**. The harness now fails any Android shot containing "camera", "iPhone", "iOS" or "Apple", but the Play PNGs still have to be opened at stage 7.
+
+### Play side: no regression
+- **Merged release manifest:** permissions are still exactly `ACCESS_COARSE_LOCATION`, `ACCESS_NETWORK_STATE` and the AndroidX dynamic-receiver signature permission. No INTERNET. targetSdk 36. The two new `uses-feature` lines are `required="false"`.
+- **Store text:** fix round 4 touched no metadata. `git diff --stat` over `android/fastlane`, `ios/fastlane`, `store_assets`, `docs` and `PRIVACY_POLICY.md` is empty. Play text still contains no iPhone, iOS, camera or Apple.
+- **Data safety:** "no data collected or shared" still holds.
+
+### New risks introduced by the round
+None found.
+- **Screenshot-mode code:** `screenshot_mode.dart` now imports `meter_screen.dart` (for `skyStatusLabel`). That code is still gated by `screenshotModeEnabled` (`&& !kReleaseMode`), and the demo seed strings are absent from the release `App.framework`, as before.
+- **Wording:** the new iOS section 4 wording ("No photo is taken: only the exposure settings are read") matches the purpose string, the description and the privacy policy.
+- **Capabilities:** no new permission, plist key, framework or Runner class (`nm -u` is unchanged).
+
+### Prerequisites update (founder decisions received 2026-12-18)
+- **P-1 Privacy URL: DONE, verified live.** `https://mksoft-ltd.github.io/solar_energy_meter/privacy_policy.html` returns **200 `text/html; charset=utf-8`**, and the served bytes are identical to `docs/privacy_policy.html`. That URL is the string in `AppConstants.privacyPolicyUrl`. Re-check at the moment of Submit.
+- **P-2 Support/marketing URL: still open.** `https://solarenergymeter.froggyeye.com` still does not resolve (curl 000 at re-verification). The founder says the subdomain is being created now. It must return 200 before Submit on either store. It is used in the iOS `support_url`/`marketing_url` for both locales, the Play contact website and the in-app "Help and support".
+- **P-3 Real-device run: still open.** It must cover an iPhone release build of `d77f492` or later: TEST_PLAN steps 1, 4 and 9, plus the review notes' indoor walkthrough, the green indicator going out, and no crash. It must also cover one Android phone.
+- **P-4 Final-commit build re-check: still open.** It must run on whatever commit is uploaded; `d77f492` passes today. For the AAB: three permissions, no INTERNET, the location features not required.
+- **P-5 Screenshots: iOS raw set verified.** Still to do: open the framed iOS set and the Play set once captured.
+- **P-6 Console:**
+  - **China mainland excluded** from App Store availability (founder decision; this records release checklist item A1 as resolved).
+  - Founder-only: publish the App Privacy label "Data Not Collected".
+  - Remaining console entries per the answer sheets: age rating 4+, prices £2.99, Play declarations.
+  - **Submit for review on both stores** is approved.
+- **P-7 Read-back of the live store fields: still open.**
+
+### Re-verification verdict
+B-1, H-1, P-L1 and L-3 are closed and verified on rebuilt artifacts and real captures. Only Lows remain open (L-1 accepted, L-2 optional iPad spot-check). The open prerequisites (P-2 to P-7) gate the **Submit** click, not this compliance gate.
+
+Verdict: PASS
