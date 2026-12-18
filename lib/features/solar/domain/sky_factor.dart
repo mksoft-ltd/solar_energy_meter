@@ -31,7 +31,12 @@ enum SkyCondition {
 
 /// One brightness reading converted to an illuminance-equivalent (lux).
 class BrightnessSample {
-  const BrightnessSample({required this.kind, required this.lux, required this.saturated, required this.time});
+  const BrightnessSample({
+    required this.kind,
+    required this.lux,
+    required this.saturated,
+    required this.time,
+  });
 
   final BrightnessSensorKind kind;
 
@@ -60,7 +65,9 @@ class BrightnessSample {
     final double? iso = (e['iso'] as num?)?.toDouble();
     final double? t = (e['t'] as num?)?.toDouble();
     final double? n = (e['n'] as num?)?.toDouble();
-    if (iso == null || t == null || n == null || iso <= 0 || t <= 0 || n <= 0) return null;
+    if (iso == null || t == null || n == null || iso <= 0 || t <= 0 || n <= 0) {
+      return null;
+    }
     final double minIso = (e['minIso'] as num?)?.toDouble() ?? 0;
     final double minT = (e['minT'] as num?)?.toDouble() ?? 0;
     final double offset = (e['offset'] as num?)?.toDouble() ?? 0;
@@ -68,8 +75,14 @@ class BrightnessSample {
     // than the camera can meter.
     final bool atFloor = iso <= minIso * 1.05 && t <= minT * 1.05;
     return BrightnessSample(
-      kind: e['position'] == 'front' ? BrightnessSensorKind.cameraFront : BrightnessSensorKind.cameraBack,
-      lux: CameraExposure.illuminanceEquivalent(iso: iso, exposureS: t, fNumber: n),
+      kind: e['position'] == 'front'
+          ? BrightnessSensorKind.cameraFront
+          : BrightnessSensorKind.cameraBack,
+      lux: CameraExposure.illuminanceEquivalent(
+        iso: iso,
+        exposureS: t,
+        fNumber: n,
+      ),
       saturated: atFloor && offset > 0.3,
       time: now,
     );
@@ -86,17 +99,26 @@ abstract final class CameraExposure {
 
   /// Average scene luminance, cd/m², implied by the auto-exposure settings:
   /// N²/t = L·S/K.
-  static double luminance({required double iso, required double exposureS, required double fNumber}) =>
-      k * fNumber * fNumber / (exposureS * iso);
+  static double luminance({
+    required double iso,
+    required double exposureS,
+    required double fNumber,
+  }) => k * fNumber * fNumber / (exposureS * iso);
 
   /// The illuminance an incident meter would give the same exposure for:
   /// E = L·C/K (equivalent to assuming an average, mid-grey scene).
-  static double illuminanceEquivalent({required double iso, required double exposureS, required double fNumber}) =>
-      luminance(iso: iso, exposureS: exposureS, fNumber: fNumber) * c / k;
+  static double illuminanceEquivalent({
+    required double iso,
+    required double exposureS,
+    required double fNumber,
+  }) => luminance(iso: iso, exposureS: exposureS, fNumber: fNumber) * c / k;
 
   /// EV at ISO 100, for display.
-  static double ev100({required double iso, required double exposureS, required double fNumber}) =>
-      math.log(fNumber * fNumber / exposureS * 100 / iso) / math.ln2;
+  static double ev100({
+    required double iso,
+    required double exposureS,
+    required double fNumber,
+  }) => math.log(fNumber * fNumber / exposureS * 100 / iso) / math.ln2;
 }
 
 /// Turns a brightness reading into a "sky factor": the measured light as a
@@ -129,14 +151,23 @@ abstract final class SkyFactorModel {
     final double expected = expectedClearLux(clearIrradianceOnSensor);
     if (expected < 1000) return null; // < ~9 W/m²: not meaningful.
     final double ratio = sample.lux * gain / expected;
-    if (sample.saturated) return 1.0; // At least this bright: treat as clear sun.
+    if (sample.saturated) {
+      return 1.0; // At least this bright: treat as clear sun.
+    }
     return ratio.clamp(0.0, 1.0);
   }
 
   /// Gain that makes the current reading read as a clear sky ("calibrate
   /// in clear sun"). Null if the reading cannot be used.
-  static double? gainForClearSky({required BrightnessSample sample, required double clearIrradianceOnSensor}) {
-    return gainForFactor(sample: sample, clearIrradianceOnSensor: clearIrradianceOnSensor, targetFactor: 1);
+  static double? gainForClearSky({
+    required BrightnessSample sample,
+    required double clearIrradianceOnSensor,
+  }) {
+    return gainForFactor(
+      sample: sample,
+      clearIrradianceOnSensor: clearIrradianceOnSensor,
+      targetFactor: 1,
+    );
   }
 
   /// Gain that makes the current reading produce [targetFactor].
@@ -170,7 +201,9 @@ class Smoother {
       _value = v;
     } else {
       final double dt = t.difference(at).inMicroseconds / 1e6;
-      final double a = dt <= 0 ? 0 : 1 - math.exp(-dt / (tau.inMicroseconds / 1e6));
+      final double a = dt <= 0
+          ? 0
+          : 1 - math.exp(-dt / (tau.inMicroseconds / 1e6));
       _value = prev + (v - prev) * a;
     }
     _at = t;

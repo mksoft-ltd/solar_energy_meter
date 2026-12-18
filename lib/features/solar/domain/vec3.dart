@@ -67,7 +67,8 @@ class Mat3 {
     m[6] * v.x + m[7] * v.y + m[8] * v.z,
   );
 
-  Mat3 transpose() => Mat3(<double>[m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
+  Mat3 transpose() =>
+      Mat3(<double>[m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
 
   Mat3 multiply(Mat3 o) {
     final List<double> r = List<double>.filled(9, 0);

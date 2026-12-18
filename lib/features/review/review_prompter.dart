@@ -44,7 +44,9 @@ class NativeStoreReviewer implements StoreReviewer {
   }
 
   @override
-  Future<void> openStoreListing() => InAppReview.instance.openStoreListing(appStoreId: AppConstants.appStoreId);
+  Future<void> openStoreListing() => InAppReview.instance.openStoreListing(
+    appStoreId: AppConstants.appStoreId,
+  );
 }
 
 final Provider<StoreReviewer> storeReviewerProvider = Provider<StoreReviewer>(
@@ -53,9 +55,13 @@ final Provider<StoreReviewer> storeReviewerProvider = Provider<StoreReviewer>(
 
 /// True while the OS reports no network path at all. Only read at a review
 /// moment; nothing is sent.
-final StreamProvider<bool> offlineProvider = StreamProvider<bool>((Ref ref) async* {
+final StreamProvider<bool> offlineProvider = StreamProvider<bool>((
+  Ref ref,
+) async* {
   final Connectivity c = ref.watch(connectivityProvider);
-  bool off(List<ConnectivityResult> r) => r.isEmpty || r.every((ConnectivityResult x) => x == ConnectivityResult.none);
+  bool off(List<ConnectivityResult> r) =>
+      r.isEmpty ||
+      r.every((ConnectivityResult x) => x == ConnectivityResult.none);
   try {
     yield off(await c.checkConnectivity());
   } on Object {
@@ -64,7 +70,9 @@ final StreamProvider<bool> offlineProvider = StreamProvider<bool>((Ref ref) asyn
   yield* c.onConnectivityChanged.map(off);
 });
 
-final Provider<Connectivity> connectivityProvider = Provider<Connectivity>((Ref ref) => Connectivity());
+final Provider<Connectivity> connectivityProvider = Provider<Connectivity>(
+  (Ref ref) => Connectivity(),
+);
 
 /// When asking is allowed. Pure, so the rules are unit-tested.
 abstract final class ReviewPolicy {
@@ -115,17 +123,26 @@ class ReviewController {
   /// Call once per app launch.
   Future<void> recordLaunch() async {
     if (_store.getInt(StoreKeys.reviewFirstUse) == null) {
-      await _store.setInt(StoreKeys.reviewFirstUse, _now().millisecondsSinceEpoch);
+      await _store.setInt(
+        StoreKeys.reviewFirstUse,
+        _now().millisecondsSinceEpoch,
+      );
     }
-    await _store.setInt(StoreKeys.reviewLaunches, (_store.getInt(StoreKeys.reviewLaunches) ?? 0) + 1);
+    await _store.setInt(
+      StoreKeys.reviewLaunches,
+      (_store.getInt(StoreKeys.reviewLaunches) ?? 0) + 1,
+    );
   }
 
   Future<bool> _offline() async {
     // Riverpod pauses a provider nobody listens to, so hold a listener
     // while waiting for the first connectivity reading.
-    final ProviderSubscription<AsyncValue<bool>> sub = _ref.listen<AsyncValue<bool>>(offlineProvider, (_, _) {});
+    final ProviderSubscription<AsyncValue<bool>> sub = _ref
+        .listen<AsyncValue<bool>>(offlineProvider, (_, _) {});
     try {
-      return await _ref.read(offlineProvider.future).timeout(const Duration(seconds: 2));
+      return await _ref
+          .read(offlineProvider.future)
+          .timeout(const Duration(seconds: 2));
     } on Object {
       return true; // Unknown: treat as offline and do not ask.
     } finally {
@@ -163,15 +180,23 @@ class ReviewController {
     final StoreReviewer r = _ref.read(storeReviewerProvider);
     if (!await r.isAvailable()) return false;
     // Recorded before asking, so a crash or a slow sheet never re-asks.
-    await _store.setInt(StoreKeys.reviewLastAsked, _now().millisecondsSinceEpoch);
-    await _store.setInt(StoreKeys.reviewAsks, (_store.getInt(StoreKeys.reviewAsks) ?? 0) + 1);
+    await _store.setInt(
+      StoreKeys.reviewLastAsked,
+      _now().millisecondsSinceEpoch,
+    );
+    await _store.setInt(
+      StoreKeys.reviewAsks,
+      (_store.getInt(StoreKeys.reviewAsks) ?? 0) + 1,
+    );
     appLog('review requested at ${moment.name}');
     await r.requestReview();
     return true;
   }
 
   /// "Rate the app" in Settings: always opens the store page, no limits.
-  Future<void> openStoreListing() => _ref.read(storeReviewerProvider).openStoreListing();
+  Future<void> openStoreListing() =>
+      _ref.read(storeReviewerProvider).openStoreListing();
 }
 
-final Provider<ReviewController> reviewControllerProvider = Provider<ReviewController>(ReviewController.new);
+final Provider<ReviewController> reviewControllerProvider =
+    Provider<ReviewController>(ReviewController.new);

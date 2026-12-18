@@ -7,14 +7,20 @@ import '../domain/panel_profile.dart';
 class ProfilesController extends Notifier<List<PanelProfile>> {
   @override
   List<PanelProfile> build() {
-    final Object? raw = ref.read(localStoreProvider).readJson(StoreKeys.profiles);
+    final Object? raw = ref
+        .read(localStoreProvider)
+        .readJson(StoreKeys.profiles);
     if (raw is! List) return const <PanelProfile>[];
-    return <PanelProfile>[for (final Object? j in raw) ?PanelProfile.fromJson(j)];
+    return <PanelProfile>[
+      for (final Object? j in raw) ?PanelProfile.fromJson(j),
+    ];
   }
 
   Future<void> _save(List<PanelProfile> list) async {
     state = List<PanelProfile>.unmodifiable(list);
-    await ref.read(localStoreProvider).writeJson(StoreKeys.profiles, <Object?>[for (final PanelProfile p in list) p.toJson()]);
+    await ref.read(localStoreProvider).writeJson(StoreKeys.profiles, <Object?>[
+      for (final PanelProfile p in list) p.toJson(),
+    ]);
   }
 
   String newId() => 'p${ref.read(clockProvider)().microsecondsSinceEpoch}';
@@ -29,26 +35,38 @@ class ProfilesController extends Notifier<List<PanelProfile>> {
       list.add(p);
     }
     await _save(list);
-    if (ref.read(settingsProvider).activeProfileId == null || i < 0 && list.length == 1) {
+    if (ref.read(settingsProvider).activeProfileId == null ||
+        i < 0 && list.length == 1) {
       await ref.read(settingsProvider.notifier).setActiveProfile(p.id);
     }
   }
 
   Future<void> delete(String id) async {
-    await _save(<PanelProfile>[for (final PanelProfile p in state) if (p.id != id) p]);
+    await _save(<PanelProfile>[
+      for (final PanelProfile p in state)
+        if (p.id != id) p,
+    ]);
     if (ref.read(settingsProvider).activeProfileId == id) {
-      await ref.read(settingsProvider.notifier).setActiveProfile(state.isEmpty ? null : state.first.id);
+      await ref
+          .read(settingsProvider.notifier)
+          .setActiveProfile(state.isEmpty ? null : state.first.id);
     }
   }
 }
 
-final NotifierProvider<ProfilesController, List<PanelProfile>> profilesProvider =
-    NotifierProvider<ProfilesController, List<PanelProfile>>(ProfilesController.new);
+final NotifierProvider<ProfilesController, List<PanelProfile>>
+profilesProvider = NotifierProvider<ProfilesController, List<PanelProfile>>(
+  ProfilesController.new,
+);
 
 /// The profile the meter uses (the built-in fallback until one exists).
-final Provider<PanelProfile> activeProfileProvider = Provider<PanelProfile>((Ref ref) {
+final Provider<PanelProfile> activeProfileProvider = Provider<PanelProfile>((
+  Ref ref,
+) {
   final List<PanelProfile> list = ref.watch(profilesProvider);
-  final String? id = ref.watch(settingsProvider.select((s) => s.activeProfileId));
+  final String? id = ref.watch(
+    settingsProvider.select((s) => s.activeProfileId),
+  );
   for (final PanelProfile p in list) {
     if (p.id == id) return p;
   }

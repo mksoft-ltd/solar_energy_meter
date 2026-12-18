@@ -8,7 +8,12 @@ const double kSolarConstant = 1361.0;
 
 /// Clear-sky irradiance at ground level, W/m².
 class ClearSky {
-  const ClearSky({required this.dni, required this.dhi, required this.ghi, required this.airMass});
+  const ClearSky({
+    required this.dni,
+    required this.dhi,
+    required this.ghi,
+    required this.airMass,
+  });
 
   /// Direct normal (beam) irradiance.
   final double dni;
@@ -22,7 +27,12 @@ class ClearSky {
   /// Pressure-corrected air mass; infinity when the sun is down.
   final double airMass;
 
-  static const ClearSky dark = ClearSky(dni: 0, dhi: 0, ghi: 0, airMass: double.infinity);
+  static const ClearSky dark = ClearSky(
+    dni: 0,
+    dhi: 0,
+    ghi: 0,
+    airMass: double.infinity,
+  );
 }
 
 /// Simple, well-documented clear-sky model (as taught by PVEducation):
@@ -40,19 +50,22 @@ abstract final class ClearSkyModel {
   static double airMass(double zenithDeg, {double altitudeM = 0}) {
     if (zenithDeg >= 90) return double.infinity;
     final double z = zenithDeg;
-    final double am = 1 / (math.cos(deg2rad(z)) + 0.50572 * math.pow(96.07995 - z, -1.6364));
+    final double am =
+        1 / (math.cos(deg2rad(z)) + 0.50572 * math.pow(96.07995 - z, -1.6364));
     return am * math.exp(-math.max(0, altitudeM) / 8434.5);
   }
 
   /// Extraterrestrial normal irradiance for an Earth-Sun distance in AU.
-  static double extraterrestrial(double distanceAu) => kSolarConstant / (distanceAu * distanceAu);
+  static double extraterrestrial(double distanceAu) =>
+      kSolarConstant / (distanceAu * distanceAu);
 
   static ClearSky compute(SunPosition sun, {double altitudeM = 0}) {
     if (!sun.isUp) return ClearSky.dark;
     final double am = airMass(sun.zenithDeg, altitudeM: altitudeM);
     final double h = (math.max(0, altitudeM) / 1000).clamp(0.0, 9.0);
     final double i0 = extraterrestrial(sun.earthSunDistanceAu);
-    final double dni = i0 * ((1 - 0.14 * h) * math.pow(0.7, math.pow(am, 0.678)) + 0.14 * h);
+    final double dni =
+        i0 * ((1 - 0.14 * h) * math.pow(0.7, math.pow(am, 0.678)) + 0.14 * h);
     final double dhi = diffuseFraction * dni;
     final double ghi = dni * math.cos(deg2rad(sun.zenithDeg)) + dhi;
     return ClearSky(dni: dni, dhi: dhi, ghi: ghi, airMass: am);
@@ -71,7 +84,11 @@ class PlaneOrientation {
   Vec3 get normal {
     final double b = deg2rad(tiltDeg);
     final double g = deg2rad(azimuthDeg);
-    return Vec3(math.sin(b) * math.sin(g), math.sin(b) * math.cos(g), math.cos(b));
+    return Vec3(
+      math.sin(b) * math.sin(g),
+      math.sin(b) * math.cos(g),
+      math.cos(b),
+    );
   }
 
   /// Converts a face normal back to tilt/azimuth. A face pointing straight up
@@ -80,11 +97,16 @@ class PlaneOrientation {
     final Vec3 u = n.normalized();
     final double tilt = rad2deg(math.acos(u.z.clamp(-1.0, 1.0)));
     final double horiz = math.sqrt(u.x * u.x + u.y * u.y);
-    final double az = horiz < 1e-6 ? fallbackAzimuth : wrap360(rad2deg(math.atan2(u.x, u.y)));
+    final double az = horiz < 1e-6
+        ? fallbackAzimuth
+        : wrap360(rad2deg(math.atan2(u.x, u.y)));
     return PlaneOrientation(tiltDeg: tilt, azimuthDeg: az);
   }
 
-  Map<String, Object> toJson() => <String, Object>{'tilt': tiltDeg, 'azimuth': azimuthDeg};
+  Map<String, Object> toJson() => <String, Object>{
+    'tilt': tiltDeg,
+    'azimuth': azimuthDeg,
+  };
 
   static PlaneOrientation? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -96,7 +118,9 @@ class PlaneOrientation {
 
   @override
   bool operator ==(Object other) =>
-      other is PlaneOrientation && other.tiltDeg == tiltDeg && other.azimuthDeg == azimuthDeg;
+      other is PlaneOrientation &&
+      other.tiltDeg == tiltDeg &&
+      other.azimuthDeg == azimuthDeg;
 
   @override
   int get hashCode => Object.hash(tiltDeg, azimuthDeg);
@@ -120,7 +144,12 @@ class PlaneIrradiance {
 
   double get total => beam + diffuse + reflected;
 
-  static const PlaneIrradiance zero = PlaneIrradiance(beam: 0, diffuse: 0, reflected: 0, incidenceDeg: 90);
+  static const PlaneIrradiance zero = PlaneIrradiance(
+    beam: 0,
+    diffuse: 0,
+    reflected: 0,
+    incidenceDeg: 90,
+  );
 }
 
 /// Transposes clear-sky irradiance onto a plane: beam by the cosine of the
@@ -136,12 +165,23 @@ abstract final class PlaneOfArray {
     final double cosInc = n.dot(sun.direction);
     final double incidence = rad2deg(math.acos(cosInc.clamp(-1.0, 1.0)));
     if (!sun.isUp) {
-      return PlaneIrradiance(beam: 0, diffuse: 0, reflected: 0, incidenceDeg: incidence);
+      return PlaneIrradiance(
+        beam: 0,
+        diffuse: 0,
+        reflected: 0,
+        incidenceDeg: incidence,
+      );
     }
     final double cosTilt = math.cos(deg2rad(plane.tiltDeg));
     final double beam = sky.dni * math.max(0.0, cosInc);
     final double diffuse = sky.dhi * (1 + cosTilt) / 2;
-    final double reflected = sky.ghi * albedo.clamp(0.0, 1.0) * (1 - cosTilt) / 2;
-    return PlaneIrradiance(beam: beam, diffuse: diffuse, reflected: reflected, incidenceDeg: incidence);
+    final double reflected =
+        sky.ghi * albedo.clamp(0.0, 1.0) * (1 - cosTilt) / 2;
+    return PlaneIrradiance(
+      beam: beam,
+      diffuse: diffuse,
+      reflected: reflected,
+      incidenceDeg: incidence,
+    );
   }
 }

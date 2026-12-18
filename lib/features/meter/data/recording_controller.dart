@@ -7,7 +7,12 @@ import '../../sessions/domain/records.dart';
 import '../../solar/domain/energy_integrator.dart';
 
 class RecordingState {
-  const RecordingState({required this.startedAt, required this.profile, required this.integrator, required this.revision});
+  const RecordingState({
+    required this.startedAt,
+    required this.profile,
+    required this.integrator,
+    required this.revision,
+  });
   final DateTime startedAt;
   final PanelProfile profile;
   final EnergyIntegrator integrator;
@@ -42,7 +47,12 @@ class RecordingController extends Notifier<RecordingState?> {
     final RecordingState? s = state;
     if (s == null) return;
     s.integrator.add(t, watts);
-    state = RecordingState(startedAt: s.startedAt, profile: s.profile, integrator: s.integrator, revision: s.revision + 1);
+    state = RecordingState(
+      startedAt: s.startedAt,
+      profile: s.profile,
+      integrator: s.integrator,
+      revision: s.revision + 1,
+    );
   }
 
   /// Ends the session and returns it, unsaved (the user decides).
@@ -64,11 +74,14 @@ class RecordingController extends Notifier<RecordingState?> {
       averageWatts: i.averageWatts,
       measuredSeconds: i.measuredDuration.inSeconds,
       curve: <(double, double)>[
-        for (final PowerSample p in i.curve) (p.time.difference(s.startedAt).inMilliseconds / 1000, p.watts),
+        for (final PowerSample p in i.curve)
+          (p.time.difference(s.startedAt).inMilliseconds / 1000, p.watts),
       ],
     );
   }
 }
 
 final NotifierProvider<RecordingController, RecordingState?> recordingProvider =
-    NotifierProvider<RecordingController, RecordingState?>(RecordingController.new);
+    NotifierProvider<RecordingController, RecordingState?>(
+      RecordingController.new,
+    );

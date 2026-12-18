@@ -10,7 +10,12 @@ class YieldPoint {
 }
 
 class DailyYield {
-  const DailyYield({required this.kWh, required this.curve, required this.sunrise, required this.sunset});
+  const DailyYield({
+    required this.kWh,
+    required this.curve,
+    required this.sunrise,
+    required this.sunset,
+  });
 
   /// Projected clear-sky energy for the whole day, kWh.
   final double kWh;
@@ -23,7 +28,8 @@ class DailyYield {
   final DateTime? sunrise;
   final DateTime? sunset;
 
-  double get peakWatts => curve.fold(0.0, (double m, YieldPoint p) => p.watts > m ? p.watts : m);
+  double get peakWatts =>
+      curve.fold(0.0, (double m, YieldPoint p) => p.watts > m ? p.watts : m);
 }
 
 class BestOrientation {
@@ -90,17 +96,32 @@ abstract final class DailyYieldCalculator {
         rise ??= t;
         set = t;
       }
-      final double g = PlaneOfArray.compute(sun: s, sky: sky, plane: plane, albedo: albedo).total;
-      final double w = PanelOutputModel.compute(spec: spec, irradiance: g, ambientC: ambientC).acWatts;
+      final double g = PlaneOfArray.compute(
+        sun: s,
+        sky: sky,
+        plane: plane,
+        albedo: albedo,
+      ).total;
+      final double w = PanelOutputModel.compute(
+        spec: spec,
+        irradiance: g,
+        ambientC: ambientC,
+      ).acWatts;
       curve.add(YieldPoint(t, w, g));
     }
-    return DailyYield(kWh: _integrate(curve), curve: curve, sunrise: rise, sunset: set);
+    return DailyYield(
+      kWh: _integrate(curve),
+      curve: curve,
+      sunrise: rise,
+      sunset: set,
+    );
   }
 
   static double _integrate(List<YieldPoint> curve) {
     double wh = 0;
     for (int i = 1; i < curve.length; i++) {
-      final double h = curve[i].timeUtc.difference(curve[i - 1].timeUtc).inSeconds / 3600;
+      final double h =
+          curve[i].timeUtc.difference(curve[i - 1].timeUtc).inSeconds / 3600;
       wh += (curve[i].watts + curve[i - 1].watts) / 2 * h;
     }
     return wh / 1000;
@@ -127,10 +148,20 @@ abstract final class DailyYieldCalculator {
     final double hours = step.inSeconds / 3600;
     for (int tilt = 0; tilt <= 90; tilt += 5) {
       for (int az = 0; az < 360; az += tilt == 0 ? 360 : 10) {
-        final PlaneOrientation p = PlaneOrientation(tiltDeg: tilt.toDouble(), azimuthDeg: az.toDouble());
+        final PlaneOrientation p = PlaneOrientation(
+          tiltDeg: tilt.toDouble(),
+          azimuthDeg: az.toDouble(),
+        );
         double wh = 0;
         for (final (DateTime _, SunPosition s, ClearSky sky) in path) {
-          wh += PlaneOfArray.compute(sun: s, sky: sky, plane: p, albedo: albedo).total * hours;
+          wh +=
+              PlaneOfArray.compute(
+                sun: s,
+                sky: sky,
+                plane: p,
+                albedo: albedo,
+              ).total *
+              hours;
         }
         if (wh > bestWh) {
           bestWh = wh;

@@ -31,11 +31,17 @@ class MeterController extends Notifier<MeterReading> {
   @override
   MeterReading build() {
     final DateTime Function() clock = ref.read(clockProvider);
-    ref.listen<AsyncValue<RawAttitude?>>(orientationProvider, (_, AsyncValue<RawAttitude?> next) {
+    ref.listen<AsyncValue<RawAttitude?>>(orientationProvider, (
+      _,
+      AsyncValue<RawAttitude?> next,
+    ) {
       final RawAttitude? raw = next.value;
       _attitude = raw == null ? null : DeviceAttitude.resolve(raw);
     }, fireImmediately: true);
-    ref.listen<AsyncValue<BrightnessSample?>>(brightnessProvider, (_, AsyncValue<BrightnessSample?> next) {
+    ref.listen<AsyncValue<BrightnessSample?>>(brightnessProvider, (
+      _,
+      AsyncValue<BrightnessSample?> next,
+    ) {
       _brightnessDenied = next.hasError && next.error is SensorDeniedException;
       _sample = next.hasError ? null : next.value;
     }, fireImmediately: true);
@@ -51,26 +57,48 @@ class MeterController extends Notifier<MeterReading> {
       if (!on) _smoother.reset();
     }
 
-    ref.listen<bool>(sensorsOnProvider, (_, bool on) => sync(on), fireImmediately: true);
+    ref.listen<bool>(
+      sensorsOnProvider,
+      (_, bool on) => sync(on),
+      fireImmediately: true,
+    );
     ref.onDispose(() => timer?.cancel());
     Future<void>.microtask(_tick);
     return MeterReading.empty(clock());
   }
 
   /// Sky factor and its provenance for this instant.
-  (double, SkyStatus) _sky(DateTime now, AppSettings s, SensorCapabilities? caps, double? decl) {
+  (double, SkyStatus) _sky(
+    DateTime now,
+    AppSettings s,
+    SensorCapabilities? caps,
+    double? decl,
+  ) {
     final double manual = s.manualSky.factor;
     if (s.skySource == SkySource.manual) return (manual, SkyStatus.manual);
-    if (caps != null && !caps.anyBrightness) return (manual, SkyStatus.noSensor);
+    if (caps != null && !caps.anyBrightness) {
+      return (manual, SkyStatus.noSensor);
+    }
     if (_brightnessDenied) return (manual, SkyStatus.denied);
     final BrightnessSample? b = _sample;
     final double? held = _smoother.value;
     if (b == null || now.difference(b.time) > staleAfter) {
-      return held != null ? (held, SkyStatus.sensorHolding) : (manual, SkyStatus.waiting);
+      return held != null
+          ? (held, SkyStatus.sensorHolding)
+          : (manual, SkyStatus.waiting);
     }
     final GeoFixLike? fix = _fix();
-    if (fix == null) return (held ?? manual, held != null ? SkyStatus.sensorHolding : SkyStatus.waiting);
-    final SunPosition sun = SolarPositionCalculator.compute(time: now, latitudeDeg: fix.lat, longitudeDeg: fix.lon);
+    if (fix == null) {
+      return (
+        held ?? manual,
+        held != null ? SkyStatus.sensorHolding : SkyStatus.waiting,
+      );
+    }
+    final SunPosition sun = SolarPositionCalculator.compute(
+      time: now,
+      latitudeDeg: fix.lat,
+      longitudeDeg: fix.lon,
+    );
     final double? raw = MeterEngine.rawSkyFactor(
       sample: b,
       sun: sun,
@@ -80,7 +108,9 @@ class MeterController extends Notifier<MeterReading> {
       settings: s,
     );
     if (raw == null) {
-      return held != null ? (held, SkyStatus.sensorHolding) : (manual, SkyStatus.waiting);
+      return held != null
+          ? (held, SkyStatus.sensorHolding)
+          : (manual, SkyStatus.waiting);
     }
     final double v = _smoother.add(raw, now);
     return (v, b.saturated ? SkyStatus.sensorSaturated : SkyStatus.sensor);
@@ -110,7 +140,9 @@ class MeterController extends Notifier<MeterReading> {
     );
     state = r;
     final RecordingController rec = ref.read(recordingProvider.notifier);
-    if (rec.isRecording && ref.read(sensorsOnProvider)) rec.addSample(now, r.output.acWatts);
+    if (rec.isRecording && ref.read(sensorsOnProvider)) {
+      rec.addSample(now, r.output.acWatts);
+    }
   }
 
   /// The current brightness sample, for calibration.

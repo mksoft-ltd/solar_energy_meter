@@ -29,7 +29,11 @@ class SunPosition {
   Vec3 get direction {
     final double z = deg2rad(zenithDeg);
     final double a = deg2rad(azimuthDeg);
-    return Vec3(math.sin(z) * math.sin(a), math.sin(z) * math.cos(a), math.cos(z));
+    return Vec3(
+      math.sin(z) * math.sin(a),
+      math.sin(z) * math.cos(a),
+      math.cos(z),
+    );
   }
 }
 
@@ -57,12 +61,19 @@ abstract final class SolarPositionCalculator {
         math.sin(3 * mr) * 0.000289;
     final double trueLong = l0 + c;
     final double trueAnom = m + c;
-    final double r = (1.000001018 * (1 - e * e)) / (1 + e * math.cos(deg2rad(trueAnom)));
+    final double r =
+        (1.000001018 * (1 - e * e)) / (1 + e * math.cos(deg2rad(trueAnom)));
     final double omega = 125.04 - 1934.136 * t;
-    final double lambda = trueLong - 0.00569 - 0.00478 * math.sin(deg2rad(omega));
-    final double eps0 = 23 + (26 + ((21.448 - t * (46.815 + t * (0.00059 - t * 0.001813)))) / 60) / 60;
+    final double lambda =
+        trueLong - 0.00569 - 0.00478 * math.sin(deg2rad(omega));
+    final double eps0 =
+        23 +
+        (26 + ((21.448 - t * (46.815 + t * (0.00059 - t * 0.001813)))) / 60) /
+            60;
     final double eps = eps0 + 0.00256 * math.cos(deg2rad(omega));
-    final double decl = rad2deg(math.asin(math.sin(deg2rad(eps)) * math.sin(deg2rad(lambda))));
+    final double decl = rad2deg(
+      math.asin(math.sin(deg2rad(eps)) * math.sin(deg2rad(lambda))),
+    );
 
     final double y = math.pow(math.tan(deg2rad(eps / 2)), 2).toDouble();
     final double l0r = deg2rad(l0);
@@ -77,16 +88,20 @@ abstract final class SolarPositionCalculator {
         );
 
     final double minutesUtc =
-        utc.hour * 60.0 + utc.minute + utc.second / 60.0 + utc.millisecond / 60000.0;
+        utc.hour * 60.0 +
+        utc.minute +
+        utc.second / 60.0 +
+        utc.millisecond / 60000.0;
     final double tst = (minutesUtc + eot + 4 * longitudeDeg) % 1440.0;
     double hourAngle = tst / 4 - 180;
     if (hourAngle < -180) hourAngle += 360;
 
     final double latR = deg2rad(latitudeDeg);
     final double declR = deg2rad(decl);
-    final double cosZ = (math.sin(latR) * math.sin(declR) +
-            math.cos(latR) * math.cos(declR) * math.cos(deg2rad(hourAngle)))
-        .clamp(-1.0, 1.0);
+    final double cosZ =
+        (math.sin(latR) * math.sin(declR) +
+                math.cos(latR) * math.cos(declR) * math.cos(deg2rad(hourAngle)))
+            .clamp(-1.0, 1.0);
     final double zenith = rad2deg(math.acos(cosZ));
 
     double azimuth;
@@ -96,7 +111,9 @@ abstract final class SolarPositionCalculator {
       azimuth = latitudeDeg > 0 ? 180 : 0;
     } else {
       final double a = rad2deg(
-        math.acos(((math.sin(latR) * cosZ) - math.sin(declR)) / denom).clamp(0.0, math.pi),
+        math
+            .acos(((math.sin(latR) * cosZ) - math.sin(declR)) / denom)
+            .clamp(0.0, math.pi),
       );
       azimuth = hourAngle > 0 ? wrap360(a + 180) : wrap360(540 - a);
     }
@@ -132,12 +149,25 @@ abstract final class SolarPositionCalculator {
   /// Approximate UTC time of local solar noon for the date of [dayUtc] at
   /// [longitudeDeg] (two passes are plenty for minute accuracy).
   static DateTime solarNoonUtc(DateTime dayUtc, double longitudeDeg) {
-    final DateTime base = DateTime.utc(dayUtc.year, dayUtc.month, dayUtc.day, 12);
-    DateTime guess = base.subtract(Duration(seconds: (longitudeDeg * 240).round()));
+    final DateTime base = DateTime.utc(
+      dayUtc.year,
+      dayUtc.month,
+      dayUtc.day,
+      12,
+    );
+    DateTime guess = base.subtract(
+      Duration(seconds: (longitudeDeg * 240).round()),
+    );
     for (int i = 0; i < 2; i++) {
-      final SunPosition p = compute(time: guess, latitudeDeg: 0, longitudeDeg: longitudeDeg);
+      final SunPosition p = compute(
+        time: guess,
+        latitudeDeg: 0,
+        longitudeDeg: longitudeDeg,
+      );
       guess = base.subtract(
-        Duration(seconds: (longitudeDeg * 240 + p.equationOfTimeMin * 60).round()),
+        Duration(
+          seconds: (longitudeDeg * 240 + p.equationOfTimeMin * 60).round(),
+        ),
       );
     }
     return guess;

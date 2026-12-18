@@ -15,18 +15,24 @@ abstract final class Fmt {
 
   static String energy(double wattHours) {
     if (!wattHours.isFinite) return '–';
-    if (wattHours.abs() >= 1000) return '${(wattHours / 1000).toStringAsFixed(2)} kWh';
+    if (wattHours.abs() >= 1000) {
+      return '${(wattHours / 1000).toStringAsFixed(2)} kWh';
+    }
     if (wattHours.abs() >= 100) return '${wattHours.round()} Wh';
     return '${wattHours.toStringAsFixed(1)} Wh';
   }
 
-  static String kWh(double kwh) => '${kwh.toStringAsFixed(kwh >= 10 ? 1 : 2)} kWh';
+  static String kWh(double kwh) =>
+      '${kwh.toStringAsFixed(kwh >= 10 ? 1 : 2)} kWh';
 
-  static String irradiance(double wm2) => wm2.isFinite ? '${wm2.round()} W/m²' : '–';
+  static String irradiance(double wm2) =>
+      wm2.isFinite ? '${wm2.round()} W/m²' : '–';
 
-  static String deg(double d, {int digits = 0}) => '${d.toStringAsFixed(digits)}°';
+  static String deg(double d, {int digits = 0}) =>
+      '${d.toStringAsFixed(digits)}°';
 
-  static String azimuth(double az) => '${wrap360(az).round()}° ${compassPoint(az)}';
+  static String azimuth(double az) =>
+      '${wrap360(az).round()}° ${compassPoint(az)}';
 
   static String percent(double f) => '${(f * 100).round()}%';
 
@@ -43,10 +49,22 @@ abstract final class Fmt {
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   static const List<String> _months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec', //
   ];
 
-  static String date(DateTime t) => '${t.day} ${_months[t.month - 1]} ${t.year}';
+  static String date(DateTime t) =>
+      '${t.day} ${_months[t.month - 1]} ${t.year}';
 
   static String dateTime(DateTime t) => '${date(t)}, ${time(t)}';
 

@@ -17,7 +17,8 @@ class LocalStore {
   int? getInt(String key) => _prefs.getInt(key);
   Future<bool> setInt(String key, int value) => _prefs.setInt(key, value);
   String? getString(String key) => _prefs.getString(key);
-  Future<bool> setString(String key, String value) => _prefs.setString(key, value);
+  Future<bool> setString(String key, String value) =>
+      _prefs.setString(key, value);
   Future<bool> remove(String key) => _prefs.remove(key);
 
   Object? readJson(String key) {
@@ -31,7 +32,8 @@ class LocalStore {
     }
   }
 
-  Future<bool> writeJson(String key, Object value) => _prefs.setString(key, jsonEncode(value));
+  Future<bool> writeJson(String key, Object value) =>
+      _prefs.setString(key, jsonEncode(value));
 }
 
 abstract final class StoreKeys {
@@ -49,8 +51,10 @@ abstract final class StoreKeys {
 
 /// Overridden in main() with the real SharedPreferences instance.
 final Provider<LocalStore> localStoreProvider = Provider<LocalStore>(
-  (Ref ref) => throw UnimplementedError('localStoreProvider must be overridden'),
+  (Ref ref) =>
+      throw UnimplementedError('localStoreProvider must be overridden'),
 );
 
 /// Injectable clock (tests, screenshot mode).
-final Provider<DateTime Function()> clockProvider = Provider<DateTime Function()>((Ref ref) => DateTime.now);
+final Provider<DateTime Function()> clockProvider =
+    Provider<DateTime Function()>((Ref ref) => DateTime.now);

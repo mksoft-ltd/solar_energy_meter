@@ -12,7 +12,10 @@ class PowerSample {
 /// screen locked) contributes nothing: the app does not guess what happened
 /// while it was not measuring.
 class EnergyIntegrator {
-  EnergyIntegrator({this.maxGap = const Duration(seconds: 10), this.maxStoredPoints = 360});
+  EnergyIntegrator({
+    this.maxGap = const Duration(seconds: 10),
+    this.maxStoredPoints = 360,
+  });
 
   final Duration maxGap;
 
@@ -33,8 +36,9 @@ class EnergyIntegrator {
   /// Time actually covered by measured segments.
   Duration get measuredDuration => _measured;
 
-  double get averageWatts =>
-      _measured.inMicroseconds == 0 ? 0 : _wattHours * 3600 / (_measured.inMicroseconds / 1e6);
+  double get averageWatts => _measured.inMicroseconds == 0
+      ? 0
+      : _wattHours * 3600 / (_measured.inMicroseconds / 1e6);
 
   List<PowerSample> get curve => List<PowerSample>.unmodifiable(_curve);
 

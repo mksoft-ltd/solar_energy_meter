@@ -28,7 +28,11 @@ class SensorCapabilities {
 
   bool get anyBrightness => lightSensor || camera;
 
-  static const SensorCapabilities none = SensorCapabilities(orientation: false, lightSensor: false, camera: false);
+  static const SensorCapabilities none = SensorCapabilities(
+    orientation: false,
+    lightSensor: false,
+    camera: false,
+  );
 }
 
 /// Thrown into a brightness stream when the camera may not be used.
@@ -50,11 +54,17 @@ abstract class SensorSource {
 
   /// Magnetic declination in degrees east, or null when the platform
   /// cannot compute it (iOS: CoreMotion corrects to true north instead).
-  Future<double?> declination({required double lat, required double lon, required double altM, required DateTime time});
+  Future<double?> declination({
+    required double lat,
+    required double lon,
+    required double altM,
+    required DateTime time,
+  });
 }
 
 class NativeSensorSource implements SensorSource {
-  NativeSensorSource({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  NativeSensorSource({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
   final DateTime Function() _clock;
 
   static const String _base = 'com.froggyeye.solarenergymeter';
@@ -65,7 +75,8 @@ class NativeSensorSource implements SensorSource {
   @override
   Future<SensorCapabilities> capabilities() async {
     try {
-      final Map<dynamic, dynamic>? c = await _methods.invokeMapMethod<dynamic, dynamic>('capabilities');
+      final Map<dynamic, dynamic>? c = await _methods
+          .invokeMapMethod<dynamic, dynamic>('capabilities');
       if (c == null) return SensorCapabilities.none;
       return SensorCapabilities(
         orientation: c['rotation'] == true,
@@ -90,13 +101,17 @@ class NativeSensorSource implements SensorSource {
   Stream<BrightnessSample> brightness({required String camera}) => _brightness
       .receiveBroadcastStream(<String, String>{'camera': camera})
       .handleError((Object e) {
-        if (e is PlatformException && e.code == 'denied') throw SensorDeniedException(e.message ?? 'denied');
+        if (e is PlatformException && e.code == 'denied') {
+          throw SensorDeniedException(e.message ?? 'denied');
+        }
         throw e;
       })
       .map((dynamic e) {
         if (e is! Map) return null;
         final DateTime now = _clock();
-        return e['kind'] == 'camera' ? BrightnessSample.fromCamera(e, now) : BrightnessSample.fromLux(e, now);
+        return e['kind'] == 'camera'
+            ? BrightnessSample.fromCamera(e, now)
+            : BrightnessSample.fromLux(e, now);
       })
       .where((BrightnessSample? s) => s != null)
       .cast<BrightnessSample>();
@@ -109,12 +124,15 @@ class NativeSensorSource implements SensorSource {
     required DateTime time,
   }) async {
     try {
-      final Object? d = await _methods.invokeMethod<Object?>('declination', <String, Object>{
-        'lat': lat,
-        'lon': lon,
-        'alt': altM,
-        'time': time.millisecondsSinceEpoch,
-      });
+      final Object? d = await _methods.invokeMethod<Object?>(
+        'declination',
+        <String, Object>{
+          'lat': lat,
+          'lon': lon,
+          'alt': altM,
+          'time': time.millisecondsSinceEpoch,
+        },
+      );
       return d is num ? d.toDouble() : null;
     } on Object catch (e) {
       appLog('declination failed: $e');

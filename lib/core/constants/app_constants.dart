@@ -12,7 +12,8 @@ abstract final class AppConstants {
   static const String appStoreId = 'ASC_APP_ID_PLACEHOLDER';
   static bool get appStoreIdIsPlaceholder => int.tryParse(appStoreId) == null;
 
-  static const String privacyPolicyUrl = 'https://mksoft-ltd.github.io/solar_energy_meter/privacy_policy.html';
+  static const String privacyPolicyUrl =
+      'https://mksoft-ltd.github.io/solar_energy_meter/privacy_policy.html';
   static const String supportUrl = 'https://solarenergymeter.froggyeye.com';
   static const String contactEmail = 'info@froggyeye.com';
   static const String copyright = '© 2026 Froggy Eye Ltd';

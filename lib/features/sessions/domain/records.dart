@@ -55,7 +55,9 @@ class MeasurementSession {
     'peak': peakWatts,
     'avg': averageWatts,
     'secs': measuredSeconds,
-    'curve': <List<double>>[for (final (double t, double w) in curve) <double>[t, w]],
+    'curve': <List<double>>[
+      for (final (double t, double w) in curve) <double>[t, w],
+    ],
     'note': note,
   };
 
@@ -63,12 +65,16 @@ class MeasurementSession {
     if (j is! Map) return null;
     try {
       final List<(double, double)> curve = <(double, double)>[
-        for (final Object? p in (j['curve'] as List<dynamic>? ?? const <dynamic>[]))
-          if (p is List && p.length == 2) ((p[0] as num).toDouble(), (p[1] as num).toDouble()),
+        for (final Object? p
+            in (j['curve'] as List<dynamic>? ?? const <dynamic>[]))
+          if (p is List && p.length == 2)
+            ((p[0] as num).toDouble(), (p[1] as num).toDouble()),
       ];
       return MeasurementSession(
         id: j['id'] as String,
-        startedAt: DateTime.fromMillisecondsSinceEpoch((j['start'] as num).toInt()),
+        startedAt: DateTime.fromMillisecondsSinceEpoch(
+          (j['start'] as num).toInt(),
+        ),
         endedAt: DateTime.fromMillisecondsSinceEpoch((j['end'] as num).toInt()),
         profileName: j['profile'] as String? ?? '',
         ratedWatts: (j['rated'] as num?)?.toDouble() ?? 0,

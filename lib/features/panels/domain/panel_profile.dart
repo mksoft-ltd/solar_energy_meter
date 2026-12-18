@@ -4,7 +4,12 @@ import '../../solar/domain/panel_output.dart';
 /// A named array the user owns or is planning: its spec and, optionally,
 /// the tilt and direction it is (or will be) mounted at.
 class PanelProfile {
-  const PanelProfile({required this.id, required this.name, required this.spec, this.orientation});
+  const PanelProfile({
+    required this.id,
+    required this.name,
+    required this.spec,
+    this.orientation,
+  });
 
   final String id;
   final String name;
@@ -15,16 +20,22 @@ class PanelProfile {
   String get summary {
     final double kwp = spec.ratedWattsTotal / 1000;
     final String each = '${spec.ratedWattsPerPanel.round()} W';
-    return spec.panelCount == 1 ? '$each panel' : '${spec.panelCount} × $each (${kwp.toStringAsFixed(2)} kWp)';
+    return spec.panelCount == 1
+        ? '$each panel'
+        : '${spec.panelCount} × $each (${kwp.toStringAsFixed(2)} kWp)';
   }
 
-  PanelProfile copyWith({String? name, PanelSpec? spec, PlaneOrientation? orientation, bool clearOrientation = false}) =>
-      PanelProfile(
-        id: id,
-        name: name ?? this.name,
-        spec: spec ?? this.spec,
-        orientation: clearOrientation ? null : (orientation ?? this.orientation),
-      );
+  PanelProfile copyWith({
+    String? name,
+    PanelSpec? spec,
+    PlaneOrientation? orientation,
+    bool clearOrientation = false,
+  }) => PanelProfile(
+    id: id,
+    name: name ?? this.name,
+    spec: spec ?? this.spec,
+    orientation: clearOrientation ? null : (orientation ?? this.orientation),
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
@@ -34,7 +45,12 @@ class PanelProfile {
   };
 
   static PanelProfile? fromJson(Object? j) {
-    if (j is! Map || j['id'] is! String || j['name'] is! String || j['spec'] is! Map) return null;
+    if (j is! Map ||
+        j['id'] is! String ||
+        j['name'] is! String ||
+        j['spec'] is! Map) {
+      return null;
+    }
     return PanelProfile(
       id: j['id'] as String,
       name: j['name'] as String,

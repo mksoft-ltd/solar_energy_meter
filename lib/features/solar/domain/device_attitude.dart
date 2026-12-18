@@ -48,11 +48,17 @@ class RawAttitude {
     final Object? m = event['m'];
     final Object? g = event['g'];
     if (m is! List || m.length != 9 || g is! List || g.length != 3) return null;
-    final List<double> mm = <double>[for (final Object? v in m) (v as num).toDouble()];
+    final List<double> mm = <double>[
+      for (final Object? v in m) (v as num).toDouble(),
+    ];
     final int acc = (event['accuracy'] as num?)?.toInt() ?? 0;
     return RawAttitude(
       matrix: Mat3(mm),
-      gravity: Vec3((g[0] as num).toDouble(), (g[1] as num).toDouble(), (g[2] as num).toDouble()),
+      gravity: Vec3(
+        (g[0] as num).toDouble(),
+        (g[1] as num).toDouble(),
+        (g[2] as num).toDouble(),
+      ),
       worldFrame: event['frame'] == 'NWU' ? 'NWU' : 'ENU',
       trueNorth: event['north'] == 'true',
       accuracy: CompassAccuracy.values[acc.clamp(0, 3)],
@@ -62,7 +68,11 @@ class RawAttitude {
 
 /// A resolved attitude: device axes expressed in East-North-Up.
 class DeviceAttitude {
-  const DeviceAttitude({required this.deviceToEnu, required this.trueNorth, required this.accuracy});
+  const DeviceAttitude({
+    required this.deviceToEnu,
+    required this.trueNorth,
+    required this.accuracy,
+  });
 
   final Mat3 deviceToEnu;
   final bool trueNorth;
@@ -72,8 +82,14 @@ class DeviceAttitude {
 
   static DeviceAttitude resolve(RawAttitude raw) {
     final Mat3 toFrame = _deviceToFrame(raw.matrix, raw.gravity);
-    final Mat3 toEnu = raw.worldFrame == 'NWU' ? _nwuToEnu.multiply(toFrame) : toFrame;
-    return DeviceAttitude(deviceToEnu: toEnu, trueNorth: raw.trueNorth, accuracy: raw.accuracy);
+    final Mat3 toEnu = raw.worldFrame == 'NWU'
+        ? _nwuToEnu.multiply(toFrame)
+        : toFrame;
+    return DeviceAttitude(
+      deviceToEnu: toEnu,
+      trueNorth: raw.trueNorth,
+      accuracy: raw.accuracy,
+    );
   }
 
   /// Picks M or its transpose: whichever carries device gravity to world
@@ -89,14 +105,25 @@ class DeviceAttitude {
   /// Unit vector out of the screen, in ENU.
   Vec3 get screenNormal => deviceToEnu.apply(const Vec3(0, 0, 1)).normalized();
 
-  Vec3 faceNormal(PanelFace face) => face == PanelFace.screen ? screenNormal : -screenNormal;
+  Vec3 faceNormal(PanelFace face) =>
+      face == PanelFace.screen ? screenNormal : -screenNormal;
 
   /// Orientation of the chosen face, with [declinationDeg] added when the
   /// platform reported magnetic rather than true north.
-  PlaneOrientation plane(PanelFace face, {double declinationDeg = 0, double fallbackAzimuth = 180}) {
-    final PlaneOrientation p = PlaneOrientation.fromNormal(faceNormal(face), fallbackAzimuth: fallbackAzimuth);
+  PlaneOrientation plane(
+    PanelFace face, {
+    double declinationDeg = 0,
+    double fallbackAzimuth = 180,
+  }) {
+    final PlaneOrientation p = PlaneOrientation.fromNormal(
+      faceNormal(face),
+      fallbackAzimuth: fallbackAzimuth,
+    );
     if (trueNorth) return p;
-    return PlaneOrientation(tiltDeg: p.tiltDeg, azimuthDeg: wrap360(p.azimuthDeg + declinationDeg));
+    return PlaneOrientation(
+      tiltDeg: p.tiltDeg,
+      azimuthDeg: wrap360(p.azimuthDeg + declinationDeg),
+    );
   }
 
   /// Rotates a device-frame vector into true-north ENU.
@@ -114,7 +141,11 @@ class DeviceAttitude {
 
 /// How far a plane is from facing the sun, and which way to move it.
 class SunAlignment {
-  const SunAlignment({required this.offsetDeg, required this.tiltChangeDeg, required this.turnDeg});
+  const SunAlignment({
+    required this.offsetDeg,
+    required this.tiltChangeDeg,
+    required this.turnDeg,
+  });
 
   /// Angle between the face normal and the sun, degrees (0 = facing it).
   final double offsetDeg;
@@ -125,11 +156,24 @@ class SunAlignment {
   /// Clockwise turn to face the sun's azimuth (positive = turn right).
   final double turnDeg;
 
-  static SunAlignment compute(PlaneOrientation plane, {required double sunZenithDeg, required double sunAzimuthDeg}) {
-    final PlaneOrientation sunPlane = PlaneOrientation(tiltDeg: sunZenithDeg, azimuthDeg: sunAzimuthDeg);
+  static SunAlignment compute(
+    PlaneOrientation plane, {
+    required double sunZenithDeg,
+    required double sunAzimuthDeg,
+  }) {
+    final PlaneOrientation sunPlane = PlaneOrientation(
+      tiltDeg: sunZenithDeg,
+      azimuthDeg: sunAzimuthDeg,
+    );
     final double offset = plane.normal.angleTo(sunPlane.normal);
-    final double turn = plane.tiltDeg < 2 ? 0 : angleDiff(sunAzimuthDeg, plane.azimuthDeg);
-    return SunAlignment(offsetDeg: offset, tiltChangeDeg: sunZenithDeg - plane.tiltDeg, turnDeg: turn);
+    final double turn = plane.tiltDeg < 2
+        ? 0
+        : angleDiff(sunAzimuthDeg, plane.azimuthDeg);
+    return SunAlignment(
+      offsetDeg: offset,
+      tiltChangeDeg: sunZenithDeg - plane.tiltDeg,
+      turnDeg: turn,
+    );
   }
 }
 

@@ -30,7 +30,12 @@ abstract final class AppRadius {
 /// Semantic colours that are not part of Material's ColorScheme.
 @immutable
 class SolarPalette extends ThemeExtension<SolarPalette> {
-  const SolarPalette({required this.good, required this.warn, required this.bad, required this.gaugeTrack});
+  const SolarPalette({
+    required this.good,
+    required this.warn,
+    required this.bad,
+    required this.gaugeTrack,
+  });
 
   final Color good;
   final Color warn;
@@ -38,7 +43,12 @@ class SolarPalette extends ThemeExtension<SolarPalette> {
   final Color gaugeTrack;
 
   @override
-  SolarPalette copyWith({Color? good, Color? warn, Color? bad, Color? gaugeTrack}) => SolarPalette(
+  SolarPalette copyWith({
+    Color? good,
+    Color? warn,
+    Color? bad,
+    Color? gaugeTrack,
+  }) => SolarPalette(
     good: good ?? this.good,
     warn: warn ?? this.warn,
     bad: bad ?? this.bad,
@@ -63,8 +73,17 @@ extension SolarThemeX on BuildContext {
 
 abstract final class AppTheme {
   static ThemeData light() => _build(
-    ColorScheme.fromSeed(seedColor: AppColors.sun, brightness: Brightness.light, primary: AppColors.sunDeep),
-    const SolarPalette(good: AppColors.good, warn: AppColors.warn, bad: AppColors.bad, gaugeTrack: Color(0x1F000000)),
+    ColorScheme.fromSeed(
+      seedColor: AppColors.sun,
+      brightness: Brightness.light,
+      primary: AppColors.sunDeep,
+    ),
+    const SolarPalette(
+      good: AppColors.good,
+      warn: AppColors.warn,
+      bad: AppColors.bad,
+      gaugeTrack: Color(0x1F000000),
+    ),
   );
 
   static ThemeData dark() => _build(
@@ -74,7 +93,12 @@ abstract final class AppTheme {
       primary: AppColors.sun,
       surface: AppColors.night,
     ),
-    const SolarPalette(good: Color(0xFF52C57F), warn: AppColors.warn, bad: Color(0xFFF06A6A), gaugeTrack: Color(0x33FFFFFF)),
+    const SolarPalette(
+      good: Color(0xFF52C57F),
+      warn: AppColors.warn,
+      bad: Color(0xFFF06A6A),
+      gaugeTrack: Color(0x33FFFFFF),
+    ),
   );
 
   static ThemeData _build(ColorScheme scheme, SolarPalette palette) {
@@ -105,12 +129,22 @@ abstract final class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         color: dark ? AppColors.nightSurface : scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
         margin: EdgeInsets.zero,
       ),
-      chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.chip))),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.md)),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        border: OutlineInputBorder(),
+      ),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.md),
+      ),
     );
   }
 }

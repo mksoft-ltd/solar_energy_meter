@@ -101,7 +101,11 @@ class MeterReading {
 abstract final class MeterEngine {
   /// Declination to add to a magnetic azimuth: the platform's World
   /// Magnetic Model value when it has one, else the user's manual value.
-  static double declination(DeviceAttitude? a, double? platform, AppSettings s) {
+  static double declination(
+    DeviceAttitude? a,
+    double? platform,
+    AppSettings s,
+  ) {
     if (a == null || a.trueNorth) return 0;
     return platform ?? s.manualDeclinationDeg;
   }
@@ -109,9 +113,15 @@ abstract final class MeterEngine {
   /// Face of the brightness sensor: the Android light sensor and the
   /// iPhone front camera face out of the screen, the rear camera out of
   /// the back. Without attitude the sensor is assumed to face the sky.
-  static PlaneOrientation sensorPlane(BrightnessSensorKind kind, DeviceAttitude? a, double declinationDeg) {
+  static PlaneOrientation sensorPlane(
+    BrightnessSensorKind kind,
+    DeviceAttitude? a,
+    double declinationDeg,
+  ) {
     if (a == null) return const PlaneOrientation(tiltDeg: 0, azimuthDeg: 180);
-    final PanelFace face = kind == BrightnessSensorKind.cameraBack ? PanelFace.back : PanelFace.screen;
+    final PanelFace face = kind == BrightnessSensorKind.cameraBack
+        ? PanelFace.back
+        : PanelFace.screen;
     return a.plane(face, declinationDeg: declinationDeg);
   }
 
@@ -126,8 +136,17 @@ abstract final class MeterEngine {
     required AppSettings settings,
   }) {
     if (!sun.isUp) return null;
-    final PlaneOrientation sp = sensorPlane(sample.kind, attitude, declinationDeg);
-    final double clearOnSensor = PlaneOfArray.compute(sun: sun, sky: clearSky, plane: sp, albedo: settings.albedo).total;
+    final PlaneOrientation sp = sensorPlane(
+      sample.kind,
+      attitude,
+      declinationDeg,
+    );
+    final double clearOnSensor = PlaneOfArray.compute(
+      sun: sun,
+      sky: clearSky,
+      plane: sp,
+      albedo: settings.albedo,
+    ).total;
     return SkyFactorModel.factor(
       sample: sample,
       clearIrradianceOnSensor: clearOnSensor,
@@ -146,7 +165,8 @@ abstract final class MeterEngine {
     required SkyStatus skyStatus,
   }) {
     final double decl = declination(attitude, platformDeclination, settings);
-    final double fallbackAz = profile.orientation?.azimuthDeg ?? ((fix?.lat ?? 1) >= 0 ? 180 : 0);
+    final double fallbackAz =
+        profile.orientation?.azimuthDeg ?? ((fix?.lat ?? 1) >= 0 ? 180 : 0);
 
     PlaneOrientation plane;
     PlaneOrigin origin;
@@ -155,7 +175,11 @@ abstract final class MeterEngine {
       plane = saved;
       origin = PlaneOrigin.saved;
     } else if (attitude != null) {
-      plane = attitude.plane(settings.panelFace, declinationDeg: decl, fallbackAzimuth: fallbackAz);
+      plane = attitude.plane(
+        settings.panelFace,
+        declinationDeg: decl,
+        fallbackAzimuth: fallbackAz,
+      );
       origin = PlaneOrigin.live;
     } else if (saved != null) {
       plane = saved;
@@ -165,7 +189,8 @@ abstract final class MeterEngine {
       origin = PlaneOrigin.assumedFlat;
     }
 
-    final bool uncorrected = origin == PlaneOrigin.live &&
+    final bool uncorrected =
+        origin == PlaneOrigin.live &&
         attitude != null &&
         !attitude.trueNorth &&
         platformDeclination == null &&
@@ -191,9 +216,18 @@ abstract final class MeterEngine {
       );
     }
 
-    final SunPosition sun = SolarPositionCalculator.compute(time: now, latitudeDeg: fix.lat, longitudeDeg: fix.lon);
+    final SunPosition sun = SolarPositionCalculator.compute(
+      time: now,
+      latitudeDeg: fix.lat,
+      longitudeDeg: fix.lon,
+    );
     final ClearSky clear = ClearSkyModel.compute(sun, altitudeM: fix.altM);
-    final PlaneIrradiance poa = PlaneOfArray.compute(sun: sun, sky: clear, plane: plane, albedo: settings.albedo);
+    final PlaneIrradiance poa = PlaneOfArray.compute(
+      sun: sun,
+      sky: clear,
+      plane: plane,
+      albedo: settings.albedo,
+    );
     final double g = poa.total * skyFactor.clamp(0.0, 1.0);
     return MeterReading(
       time: now,
@@ -206,9 +240,17 @@ abstract final class MeterEngine {
       skyFactor: skyFactor,
       skyStatus: skyStatus,
       irradiance: g,
-      output: PanelOutputModel.compute(spec: profile.spec, irradiance: g, ambientC: settings.ambientC),
+      output: PanelOutputModel.compute(
+        spec: profile.spec,
+        irradiance: g,
+        ambientC: settings.ambientC,
+      ),
       alignment: sun.isUp
-          ? SunAlignment.compute(plane, sunZenithDeg: sun.zenithDeg, sunAzimuthDeg: sun.azimuthDeg)
+          ? SunAlignment.compute(
+              plane,
+              sunZenithDeg: sun.zenithDeg,
+              sunAzimuthDeg: sun.azimuthDeg,
+            )
           : null,
       compass: origin == PlaneOrigin.live ? attitude?.accuracy : null,
       azimuthUncorrected: uncorrected,

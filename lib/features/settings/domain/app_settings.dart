@@ -109,7 +109,11 @@ class AppSettings {
     'ambientC': ambientC,
     'albedo': albedo,
     'manualDeclinationDeg': manualDeclinationDeg,
-    'gains': <String, double>{for (final MapEntry<BrightnessSensorKind, double> e in calibrationGains.entries) e.key.name: e.value},
+    'gains': <String, double>{
+      for (final MapEntry<BrightnessSensorKind, double> e
+          in calibrationGains.entries)
+        e.key.name: e.value,
+    },
     'activeProfileId': activeProfileId,
   };
 
@@ -125,7 +129,8 @@ class AppSettings {
   static AppSettings fromJson(Object? j) {
     if (j is! Map) return const AppSettings();
     const AppSettings d = AppSettings();
-    final Map<BrightnessSensorKind, double> gains = <BrightnessSensorKind, double>{};
+    final Map<BrightnessSensorKind, double> gains =
+        <BrightnessSensorKind, double>{};
     final Object? g = j['gains'];
     if (g is Map) {
       for (final BrightnessSensorKind k in BrightnessSensorKind.values) {
@@ -135,7 +140,11 @@ class AppSettings {
     }
     return AppSettings(
       onboarded: j['onboarded'] == true,
-      locationMode: _enum(LocationMode.values, j['locationMode'], d.locationMode),
+      locationMode: _enum(
+        LocationMode.values,
+        j['locationMode'],
+        d.locationMode,
+      ),
       manualLat: _d(j['manualLat']),
       manualLon: _d(j['manualLon']),
       manualAltM: _d(j['manualAltM']) ?? d.manualAltM,
@@ -145,9 +154,12 @@ class AppSettings {
       planeSource: _enum(PlaneSource.values, j['planeSource'], d.planeSource),
       ambientC: _d(j['ambientC']) ?? d.ambientC,
       albedo: _d(j['albedo']) ?? d.albedo,
-      manualDeclinationDeg: _d(j['manualDeclinationDeg']) ?? d.manualDeclinationDeg,
+      manualDeclinationDeg:
+          _d(j['manualDeclinationDeg']) ?? d.manualDeclinationDeg,
       calibrationGains: gains,
-      activeProfileId: j['activeProfileId'] is String ? j['activeProfileId'] as String : null,
+      activeProfileId: j['activeProfileId'] is String
+          ? j['activeProfileId'] as String
+          : null,
     );
   }
 }
