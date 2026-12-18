@@ -53,6 +53,7 @@ dev_dependencies:
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
+  flutter_launcher_icons: ^0.14.4
 
 # The following section is specific to Flutter packages.
 flutter:
@@ -97,3 +98,17 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Launcher icons: generated from store_assets/icon/ (build_icon.py) — see
+# store_assets/BRAND.md. After `dart run flutter_launcher_icons`, revert the
+# package's ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS edit
+# in ios/Runner.xcodeproj/project.pbxproj.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "store_assets/icon/app_icon_1024.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#17140F"
+  adaptive_icon_foreground: "store_assets/icon/adaptive_foreground.png"
+  adaptive_icon_monochrome: "store_assets/icon/monochrome.png"
+  min_sdk_android: 24
