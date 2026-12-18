@@ -1,0 +1,59 @@
+# Solar Energy Meter: App Store lanes. Run from ios/: `fastlane ios <lane>`.
+#
+# The lanes wrap tools/publish/*.rb rather than deliver: deliver's price PATCH
+# is broken, it cannot use the API key for the privacy label, and its
+# screenshot read-back races ASC and duplicates sets. Every script reads its
+# writes back. Credentials: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_PATH (~/.zshenv).
+#
+# Re-release: bump `version:` in pubspec.yaml (version string above Apple's
+# live one, build number above both stores' max), create the new App Store
+# version in ASC (or via POST /v1/appStoreVersions), then `fastlane ios release`.
+default_platform(:ios)
+
+REPO = File.expand_path("../..", __dir__)
+RUBY = "GEM_HOME=/opt/homebrew/Cellar/fastlane/2.237.0/libexec GEM_PATH=/opt/homebrew/Cellar/fastlane/2.237.0/libexec /opt/homebrew/opt/ruby/bin/ruby"
+
+def pubspec_build
+  File.read("#{REPO}/pubspec.yaml")[/^version:\s*\S+\+(\d+)/, 1]
+end
+
+platform :ios do
+  desc "Manual-signing App Store profile + ios/ExportOptions.plist (idempotent)"
+  lane :profile do
+    sh("cd #{REPO} && #{RUBY} tools/publish/ios_profile.rb")
+  end
+
+  desc "Archive + export the IPA, verify it is fresh, upload with altool"
+  lane :build_upload do
+    t0 = Time.now
+    sh("cd #{REPO} && flutter build ipa --release --export-options-plist=ios/ExportOptions.plist")
+    ipa = Dir["#{REPO}/build/ios/ipa/*.ipa"].first
+    # flutter build ipa can exit 0 on an archive failure and leave the old IPA.
+    UI.user_error!("no fresh IPA (stale or missing)") unless ipa && File.mtime(ipa) > t0
+    sh("xcrun", "altool", "--upload-app", "--type", "ios", "-f", ipa,
+       "--apiKey", ENV.fetch("ASC_KEY_ID"), "--apiIssuer", ENV.fetch("ASC_ISSUER_ID"))
+  end
+
+  desc "Listing text, price, availability, age rating, review info + screenshots (both locales), read back"
+  lane :metadata do
+    sh("cd #{REPO} && #{RUBY} tools/publish/asc_app_setup.rb --write")
+    %w[en-GB en-US].each { |l| sh("cd #{REPO} && #{RUBY} tools/publish/asc_screenshots.rb --locale=#{l}") }
+  end
+
+  desc "Attach the processed build (pubspec build number) to the version"
+  lane :attach do
+    sh("cd #{REPO} && #{RUBY} tools/publish/asc_attach_build.rb #{pubspec_build}")
+  end
+
+  desc "Stage the review submission; pass submit:true to send it (guarded)"
+  lane :submit do |opts|
+    sh("cd #{REPO} && #{RUBY} tools/publish/asc_submit.rb #{opts[:submit] ? '--submit' : ''}")
+  end
+
+  desc "Full re-release: build + upload, metadata, then attach (once VALID) and submit"
+  lane :release do
+    build_upload
+    metadata
+    UI.message("Wait for the build to be VALID (a few minutes), then: fastlane ios attach && fastlane ios submit submit:true")
+  end
+end

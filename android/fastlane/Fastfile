@@ -1,0 +1,52 @@
+# Solar Energy Meter: Google Play lanes. Run from android/: `fastlane android <lane>`.
+#
+# AAB upload goes through tools/publish/play_upload.rb (raw uploadType=media):
+# supply's chunked uploader dies on this machine (house-facts §28). Listing and
+# graphics go through tools/publish/play_listing.rb, which reads back by sha256.
+# Credentials: PLAY_JSON_KEY (~/.zshenv). Signing: android/key.properties +
+# android/app/upload-keystore.jks (git-ignored; backup ~/.app-keystores/solarenergymeter).
+#
+# Re-release: bump pubspec `version:`, add
+# metadata/android/en-GB/changelogs/<versionCode>.txt, then `fastlane android release`.
+default_platform(:android)
+
+REPO = File.expand_path("../..", __dir__)
+RUBY = "GEM_HOME=/opt/homebrew/Cellar/fastlane/2.237.0/libexec GEM_PATH=/opt/homebrew/Cellar/fastlane/2.237.0/libexec /opt/homebrew/opt/ruby/bin/ruby"
+EXPECTED_UPLOAD_SHA1 = "1C:9A:8E:47:EF:9A:DB:5E:76:14:47:6C:E3:77:7C:C7:F9:44:26:9D"
+
+def pubspec_build
+  File.read("#{REPO}/pubspec.yaml")[/^version:\s*\S+\+(\d+)/, 1]
+end
+
+platform :android do
+  desc "Build the release AAB and prove it is signed by the upload key"
+  lane :build do
+    sh("cd #{REPO} && flutter build appbundle --release")
+    out = sh("cd #{REPO} && rm -rf build/aab-cert && mkdir build/aab-cert && " \
+             "unzip -q -o build/app/outputs/bundle/release/app-release.aab 'META-INF/*' -d build/aab-cert && " \
+             "keytool -printcert -file build/aab-cert/META-INF/*.RSA")
+    UI.user_error!("AAB is not signed by the upload key") unless out.include?(EXPECTED_UPLOAD_SHA1)
+  end
+
+  desc "Upload the AAB to internal (completed)"
+  lane :internal do
+    build
+    sh("cd #{REPO} && #{RUBY} tools/publish/play_upload.rb --track=internal --status=completed")
+  end
+
+  desc "Listing text, contact details and graphics, read back"
+  lane :metadata do
+    sh("cd #{REPO} && #{RUBY} tools/publish/play_listing.rb --write --images")
+  end
+
+  desc "Production release from the uploaded versionCode (draft until the app's first console rollout)"
+  lane :production do
+    sh("cd #{REPO} && #{RUBY} tools/publish/play_production_draft.rb #{pubspec_build}")
+  end
+
+  desc "Full re-release: internal upload + production release"
+  lane :release do
+    internal
+    production
+  end
+end
